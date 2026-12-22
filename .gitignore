@@ -1,0 +1,10 @@
+node_modules
+.env
+.data
+.nuxt
+.output
+.gstack
+.superpowers
+test-results
+playwright-report
+.DS_Store

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boss parts sampler</title>
+<meta name="claude:search" content="A pixel art gym character generator. It builds joke gym bosses from a library of builds, haircuts, headwear, faces, beards, tops, shorts, shoes, arm poses and extras, with random hex colours for clothes. Roll a new boss, fix any part, switch skin colours, see hit and defeated poses, and browse the whole parts library. Similar to a sprite or character creator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#b8321f,#6d1d12);--deep:light-dark(#8f2415,#4f130b);--ink:#fff;--card:light-dark(#fff,#241614);--cink:light-dark(#1d1412,#f6ece9);--line:light-dark(#d9cfcc,#4b3531);--hot:#ffd130;--wall:light-dark(#dfe5e6,#c3cbcd);--floor:#2a2d30}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans","DM Sans",sans-serif;line-height:1.05;margin:0;font-weight:700}
+h1{font-size:34px}h2{font-size:32px}h3{font-size:20px}
+.in{max-width:1240px;margin:auto;padding:20px 16px}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;margin-bottom:16px}header p{margin:0}
+.stage{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.arena{position:relative;background:linear-gradient(var(--floor),var(--floor)) bottom/100% 22% no-repeat,repeating-linear-gradient(0deg,#0000 0 46px,#0001 46px 48px),repeating-linear-gradient(90deg,#0000 0 46px,#0001 46px 48px),var(--wall);color:#1d1412;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:16px;min-height:520px}
+.arena h2{font-size:clamp(30px,4.4vw,46px);text-align:center;align-self:stretch}
+.arena q{display:block;text-align:center;margin:6px 0 -56px;position:relative;z-index:1;font-weight:500}
+canvas{image-rendering:pixelated;display:block}
+#big{width:min(100%,504px);aspect-ratio:1;margin:auto 0 12px}
+.panel{background:var(--card);color:var(--cink);padding:16px;display:grid;gap:14px;align-content:start}
+button,select{font:inherit;min-height:44px;border:2px solid var(--cink);background:var(--card);color:var(--cink);padding:6px 12px;border-radius:0;cursor:pointer}
+select{width:100%;padding-inline:8px}
+button.go{background:var(--hot);color:#1d1412;border-color:#1d1412;font:700 22px "Pixelify Sans",sans-serif;flex:1}
+button[aria-pressed=true]{background:var(--cink);color:var(--card)}
+button:disabled{opacity:.4}
+:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
+.row{display:flex;gap:8px}.row>button:not(.go){flex:1}
+.lab{font-weight:700;margin:0 0 4px;font-size:15px}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.parts label{font-size:14px;font-weight:700}
+.sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.sw div{padding:8px 2px;font-size:13px;line-height:1.3;font-weight:700;text-align:center}
+.crowd{background:var(--deep)}.wall{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:14px}
+.wall button{padding:4px;background:var(--wall);border:0}.wall canvas{width:100%}
+.lib{background:var(--card);color:var(--cink)}.lib section{margin-top:20px}
+.shelf{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.shelf figure{margin:0;width:104px;background:var(--wall);color:#1d1412;padding:6px;text-align:center;font-size:14px}
+.shelf canvas{width:100%;margin-bottom:4px}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}.top p{margin:4px 0 0;max-width:62ch}
+.top button{border-color:#fff;background:#0000;color:#fff}
+@media(max-width:1100px){.wall{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:600px){.wall{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.arena{min-height:440px}#big{width:min(100%,320px)}}
+@media(max-width:420px){.parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<div class="in">
+ <header><h1>Boss parts sampler</h1><p>Throwaway sample, not connected to Hevy. <span id="count"></span></p></header>
+ <div class="stage">
+  <div class="arena"><h2 id="name"></h2><q id="line"></q><canvas id="big" width="64" height="64" role="img"></canvas></div>
+  <div class="panel">
+   <div><label class="lab" for="boss">Boss</label><select id="boss"></select></div>
+   <div class="row"><button class="go" id="roll">Roll new boss</button><button id="back" style="flex:0 1 90px">Undo</button></div>
+   <div><p class="lab">Skin and hair</p><div class="row" id="mode"><button data-v="natural">Human tones</button><button data-v="any">Any colour</button></div></div>
+   <div class="sw" id="sw"></div>
+   <div><p class="lab">Pose</p><div class="row" id="pose"><button data-v="ready">Ready</button><button data-v="hit">Hit</button><button data-v="dead">Defeated</button></div></div>
+   <div><p class="lab">Fix a part, or leave it random</p><div class="parts" id="parts"></div></div>
+  </div>
+ </div>
+</div>
+<div class="crowd"><div class="in"><div class="top"><div><h2>Two dozen rolls</h2><p>Uses the skin choice picked above. Tap one to put it on stage.</p></div><button id="again">Roll all again</button></div><div class="wall" id="wall"></div></div></div>
+<div class="lib"><div class="in"><h2>Parts library</h2><div id="lib"></div></div></div>
+<script>{
+const N=64,CX=31.5,$=i=>document.getElementById(i);
+/* ---------- drawing: every part is a layer of colour roles ----------
+   1 skin  2 hair  3 top  4 white  5 black  6 red  7 steel  8 skin line  9 bottoms  a accent  b top line  c gold */
+class Layer{
+ constructor(slot,o=1){this.g=new Uint8Array(N*N);this.slot=slot;this.o=o}
+ set(x,y,r){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<N&&y<N)this.g[y*N+x]=r}
+ get(x,y){return x>=0&&y>=0&&x<N&&y<N?this.g[y*N+x]:0}
+ row(y,k,r){for(let x=Math.ceil(CX-k);x<=CX+k;x++)this.set(x,y,r);return this}
+ prof(top,h,w,r){for(let y=0;y<h;y++)this.row(top+y,w(y/(h-1)),r);return this}
+ ell(cx,cy,a,b,r){for(let y=Math.floor(cy-b);y<=cy+b;y++)for(let x=Math.floor(cx-a);x<=cx+a;x++)if(((x-cx)/a)**2+((y-cy)/b)**2<=1.05)this.set(x,y,r);return this}
+ rect(x,y,w,h,r){for(let j=0;j<h;j++)for(let i=0;i<w;i++)this.set(Math.round(x)+i,Math.round(y)+j,r);return this}
+ line(p,t,r){for(let i=1;i<p.length;i++){const[a,b]=p[i-1],[c,d]=p[i],n=Math.ceil(Math.hypot(c-a,d-b)*2)||1;for(let k=0;k<=n;k++){const x=a+(c-a)*k/n,y=b+(d-b)*k/n;t<2?this.set(x,y,r):this.ell(x,y,t/2,t/2,r)}}return this}
+ art(rows,x,y){rows.forEach((s,j)=>[...s].forEach((c,i)=>c!=='.'&&this.set(x+i,y+j,parseInt(c,16))));return this}
+ mid(rows,y){return this.art(rows,32-rows[0].length/2,y)}
+ mir(){for(let y=0;y<N;y++)for(let x=0;x<32;x++){const v=this.g[y*N+x];if(v)this.g[y*N+N-1-x]=v}return this}
+ flip(){const g=this.g.slice();for(let y=0;y<N;y++)for(let x=0;x<N;x++)this.g[y*N+x]=g[y*N+N-1-x];return this}
+}
+const lerp=(a,b,t)=>a+(b-a)*Math.max(0,Math.min(1,t)),arc=t=>Math.sqrt(Math.max(0,1-(2*t-1)**2));
+const cut=(p,f)=>{const s=p.slice(1).map((q,i)=>Math.hypot(q[0]-p[i][0],q[1]-p[i][1]));let left=s.reduce((a,b)=>a+b)*f;const o=[p[0]];for(let i=0;i<s.length&&left>0;i++){const k=Math.min(1,left/s[i]);o.push([lerp(p[i][0],p[i+1][0],k),lerp(p[i][1],p[i+1][1],k)]);left-=s[i]}return o};
+/* w: half width from shoulder to waist, a: arm, g: leg, x: stance */
+const BUILD={
+ jacked:{w:t=>t<.12?lerp(9,13,t/.12):lerp(13,7.5,(t-.2)/.7),a:6,g:6.4,x:5.2,abs:1},
+ tank:{w:t=>t<.12?lerp(10,13.5,t/.12):lerp(13.5,12.5,t),a:6.6,g:7,x:6.4},
+ lean:{w:t=>t<.1?7.5:lerp(9,6.5,t),a:3.6,g:4.2,x:3.8,abs:1},
+ average:{w:t=>t<.1?8:lerp(10,8.5,t),a:4.6,g:5.2,x:4.6},
+ dad:{w:t=>t<.1?8:t<.4?10:10+2.5*Math.sin((t-.4)/.6*2.6),a:4.8,g:5,x:5.4},
+ topheavy:{w:t=>t<.12?lerp(10,15,t/.12):lerp(15.5,5.5,(t-.24)/.66),a:8,g:1.9,x:3.4,abs:1}};
+const HEAD={
+ square:t=>t<.1?6.5:t<.8?7.6:lerp(7.6,6,(t-.8)/.2),
+ round:t=>8*arc(lerp(.12,.93,t)),
+ long:t=>6.8*arc(lerp(.14,.92,t))+.3,
+ chin:t=>t<.55?6.6*arc(lerp(.16,.55,t/.55)):lerp(6.6,8,(t-.55)/.25)};
+const twin=(rows,gap=2)=>(l,y)=>l.art(rows,32-gap-rows[0].length,y).mir();
+const EYES={
+ calm:twin(['222','...','454']),angry:twin(['22..','.222','4454']),sleepy:twin(['222','888','454']),
+ wide:twin(['222','444','454','444']),squint:twin(['2222','4554']),
+ shades:(l,y)=>l.mid(['5555555555555555','.555455..555455.','..5555....5555..'],y),
+ wink:(l,y)=>l.art(['222','...','454'],27,y).art(['222','...','555'],34,y),
+ out:twin(['5..5','.55.','.55.','5..5'],1)};
+const MOUTH={
+ grin:(l,y)=>l.mid(['55555555','.444444.'],y),smirk:(l,y)=>l.mid(['......5','.55555.'],y),grit:(l,y)=>l.mid(['55555555','54545454','55555555'],y-1),
+ flat:(l,y)=>l.mid(['555555'],y),shout:(l,y)=>l.mid(['.5555.','555555','566665','.5555.'],y-1),
+ fangs:(l,y)=>l.mid(['55555555','.44..44.','.4....4.'],y),tongue:(l,y)=>l.mid(['555555','..66..','..66..'],y)};
+const BEARD={
+ none(){},
+ stubble:(l,h)=>{for(let j=10;j<15;j++)for(let x=0;x<N;x++)if(h.get(x,h.top+j)&&(x+j)%2)l.set(x,h.top+j,8)},
+ moustache:(l,h)=>l.mid(['.22222222.','222....222'],h.top+11),
+ goatee:(l,h)=>l.mid(['2......2','22....22','.222222.','..2222..'],h.top+12),
+ full:(l,h)=>{for(let j=8;j<17;j++){const k=h.hw(Math.min(j,13))+(j<15?.4:-1.5);for(let x=Math.ceil(CX-k);x<=CX+k;x++){const d=Math.abs(x-CX);if(j>10?!(d<4&&j>11&&j<14):d>k-1.6)l.set(x,h.top+j,2)}}},
+ long:(l,h)=>{for(let j=8;j<27;j++){const k=j<14?h.hw(j)+.4:lerp(7.5,1.5,(j-14)/13);for(let x=Math.ceil(CX-k);x<=CX+k;x++){const d=Math.abs(x-CX);if(j>10?!(d<4&&j>11&&j<14):d>k-1.6)l.set(x,h.top+j,2)}}}};
+/* hair: f front layer, b behind the body, h head (top, half width per row) */
+const lid=(f,h,up,sides=6,grow=.6)=>{for(let j=-up;j<4;j++)f.row(h.top+j,h.hw(Math.max(0,j))+(j<0?grow+j*.5:grow),2);for(let j=4;j<=sides;j++){const k=h.hw(j)+.5;for(const s of[-1,1])f.set(CX+s*k,h.top+j,2)}};
+const HAIR={
+ bald(){},
+ buzz:(f,b,h)=>lid(f,h,0,6,.1),
+ crew:(f,b,h)=>lid(f,h,2),
+ flattop:(f,b,h)=>{lid(f,h,0);f.rect(24,h.top-3,16,6,2)},
+ quiff:(f,b,h)=>{lid(f,h,2);f.ell(28,h.top-2,5,3,2).ell(34,h.top-3,5,3,2)},
+ mohawk:(f,b,h)=>{for(let j=-6;j<4;j++)f.rect(j%2?30:29,h.top+j,j%2?4:6,1,2)},
+ mullet:(f,b,h)=>{lid(f,h,2,8);b.prof(h.top+4,17,t=>lerp(8.5,10.5,t),2)},
+ curls:(f,b,h)=>{for(const[x,y]of[[24,3],[26,-1],[31,-3],[36,-1],[39,3],[22.5,6],[40.5,6],[29,1],[34,1]])f.ell(x+.5,h.top+y,2.9,2.7,2)},
+ bun:(f,b,h)=>{lid(f,h,0,7);f.ell(CX,h.top-3,3.4,3,2)},
+ ponytail:(f,b,h)=>{lid(f,h,1,7);b.line([[36,h.top+1],[43,h.top+3],[44,h.top+13]],4.4,2)},
+ long:(f,b,h)=>{lid(f,h,1,9);b.prof(h.top+3,20,t=>lerp(9,9.8,t),2)},
+ peak:(f,b,h)=>{for(let j=-2;j<8;j++){const k=h.hw(Math.max(0,j))+.6+(j<0?j*.6:0);for(let x=Math.ceil(CX-k);x<=CX+k;x++){const d=Math.abs(x-CX);if(j<2||d>k-1.6||j<6&&d<4.5-(j-1)*1.1)f.set(x,h.top+j,2)}}}};
+const dome=(l,h,up,r)=>{for(let j=-up;j<5;j++)l.row(h.top+j,(h.hw(Math.max(1,j))+1.1)*(j<0?Math.sqrt(1-(j/(up+1))**2):1),r)};
+const HAT={
+ none(){},
+ headband:(l,h)=>{for(let j=3;j<6;j++)l.row(h.top+j,h.hw(j)+.7,10)},
+ cap:(l,h)=>{dome(l,h,3,10);l.rect(23,h.top+4,18,2,10).rect(24,h.top+4,16,1,5);l.rect(30,h.top,4,2,4)},
+ backcap:(l,h)=>{dome(l,h,3,10);l.mid(['..5555..','.511115.'],h.top+3);l.rect(39,h.top+4,5,2,10)},
+ beanie:(l,h)=>{dome(l,h,4,10);for(let j=2;j<6;j++)l.row(h.top+j,h.hw(j)+1.6,10);for(let x=22;x<43;x+=2)if(l.get(x,h.top+4))l.rect(x,h.top+3,1,2,5)},
+ phones:(l,h)=>{const k=h.hw(7);for(let a=0;a<=60;a++){const t=Math.PI*a/60;l.rect(CX+Math.cos(t)*(k+1.4)-.5,h.top+6-Math.sin(t)*8.6,2,2,5)}l.ell(CX-k-1.5,h.top+8,2,3.2,10).ell(CX+k+1.5,h.top+8,2,3.2,10)},
+ nightcap:(l,h)=>{for(let j=0;j<8;j++)l.rect(22+j*2,h.top+2-j,Math.max(4,20-j*1.7),1,10);l.line([[40,h.top-4],[45,h.top],[45,h.top+5]],3.4,10).ell(45,h.top+8,2.6,2.6,4);l.rect(22,h.top+2,20,3,4)},
+ platypus:(l,h)=>{dome(l,h,4,10);l.ell(27,h.top-2,2,2,4).ell(36,h.top-2,2,2,4).rect(27,h.top-2,1,2,5).rect(36,h.top-2,1,2,5);l.ell(CX,h.top+4,11,2.3,12);l.rect(28,h.top+3,2,1,5).rect(34,h.top+3,2,1,5)}};
+const DOMED=['cap','backcap','beanie','nightcap','platypus'];
+/* c: does cloth cover this spot (d from middle, t down the torso, k half width); s: sleeve length */
+const TOP={
+ none:{c:()=>0,s:0},
+ stringer:{c:(d,t,k)=>t<.45?d>2.6&&d<4.6:d<Math.min(k,lerp(4.6,12,(t-.45)/.3)),s:0},
+ tank:{c:(d,t,k)=>t<.25?d>3&&d<7.2:d<k-(t<.5?1.6:-1),s:0},
+ cutoff:{c:(d,t)=>t>.08||d>3.6,s:0},
+ tee:{c:(d,t)=>t>.08||d>3.6,s:.42},
+ hoodie:{c:()=>1,s:.93},
+ longsleeve:{c:(d,t)=>t>.04||d>3.6,s:.95},
+ fur:{c:()=>0,s:0}};
+const PRINT={plain:0,gym:['aaa.a.a.a...a','a...a.a.aa.aa','a.a..a..a.a.a','a.a..a..a...a','aaa..a..a...a'],bolt:['...aa','..aa.','.aaaa','..aa.','.aa..','.a...'],bell:['aa....aa','aaaaaaaa','aaaaaaaa','aa....aa'],stripe:1};
+/* f: how far down the leg, r: colour */
+const BOTTOMS={shorts:{f:.46},long:{f:.68},split:{f:.2},joggers:{f:.96,cuff:1},tights:{f:.36,under:1},pyjama:{f:1,stripe:1},wisp:{f:0}};
+const SHOES={
+ runners:(l,x)=>l.rect(x-4,55,8,4,10).rect(x-4,58,8,2,4).rect(x-1,55,2,1,4),
+ flats:(l,x)=>l.rect(x-3,56,7,4,10).rect(x-3,59,7,1,5),
+ hightops:(l,x)=>l.rect(x-3,52,6,7,10).rect(x-4,56,7,3,10).rect(x-4,59,7,1,4).rect(x-1,53,2,3,4),
+ slides:(l,x)=>l.rect(x-2,49,5,8,4).rect(x-2,51,5,1,10).rect(x-4,57,8,2,4).rect(x-4,58,8,2,5).rect(x-3,56,6,2,10),
+ furboots:(l,x)=>{l.rect(x-4,53,8,7,2);for(let i=0;i<4;i++)l.rect(x-5+i*2.6,51+i%2,2,2,2)}};
+/* arm paths start at the left shoulder; the right arm is drawn the same way, then flipped */
+const hang=(x,y,b)=>[[x,y],[x-2.5-b.a*.2,y+8],[x-1.5-b.a*.2,y+15]];
+const bell=(l,x,y)=>l.rect(x-6,y-1,12,2,7).rect(x-8,y-4,3,8,5).rect(x+5,y-4,3,8,5).rect(x-6,y-3,1,6,10).rect(x+5,y-3,1,6,10);
+const ARMS={
+ flex:{l:(x,y,b)=>[[x,y],[x-7,y+2],[x-5.5,y-9]],pump:1},
+ hang:{l:hang},
+ hips:{l:(x,y,b)=>[[x,y],[x-6,y+8],[x+1,y+14]]},
+ bells:{l:hang,item:bell,both:1},
+ shaker:{l:(x,y,b)=>[[x,y],[x-4,y+8],[x-1,y+3]],r:hang,item:(l,x,y)=>l.rect(x-3,y-8,6,9,4).rect(x-3,y-4,6,4,10).rect(x-3,y-10,6,2,5).rect(x,y-12,3,2,5)},
+ phone:{l:(x,y,b)=>[[x,y],[x-7,y+3],[x-7,y-7]],r:hang,item:(l,x,y)=>l.rect(x-3,y-9,6,9,5).rect(x-2,y-8,4,6,10)},
+ bar:{l:(x,y,b)=>[[x,y],[x-5,y+6],[x-6,y-3]],bar:1}};
+const EXTRA={
+ none(){},
+ belt:(b,f,m)=>{for(let y=m.T+14;y<m.T+18;y++)for(let x=0;x<N;x++)if(m.torso.get(x,y))f.set(x,y,5);f.rect(29,m.T+14,6,4,7).rect(31,m.T+15,2,2,5)},
+ chain:(b,f,m)=>f.line([[26,m.T],[28,m.T+5],[32,m.T+7]],1,12).mir().rect(30,m.T+7,4,3,12),
+ medal:(b,f,m)=>{f.line([[26,m.T],[30,m.T+7]],1.9,6).mir();f.ell(CX,m.T+10,2.6,2.6,12)},
+ towel:(b,f,m)=>f.rect(22,m.T-1,5,14,4).rect(22,m.T+10,5,1,10),
+ bag:(b,f,m)=>{f.line([[25,m.T],[41,m.T+14]],2,5);f.rect(38,m.T+13,14,8,10).rect(38,m.T+15,14,1,5).rect(42,m.T+17,6,2,4)},
+ knees:(b,f,m)=>{for(const s of[-1,1])f.ell(CX+s*(m.b.x+.5),49,m.b.g/2+1,2.6,5)},
+ cape:(b,f,m)=>{for(let y=m.T;y<59;y++){const k=m.sw+2+(y-m.T)*.18;for(let x=Math.ceil(CX-k);x<=CX+k;x++)if(y<57||x%4<2)b.set(x,y,10)}b.line([[32-9,m.T+2],[32-13,m.T-7]],3.4,10).mir();f.rect(30,m.T,4,3,12)},
+ tail:(b,f,m)=>{b.line([[36,41],[46,46]],4,10);b.ell(50,43,5,7,10)},
+ watch:(b,f,m)=>{f.line([[26,m.T],[31,m.T+7]],1,5).mir();f.ell(CX,m.T+11,4.2,4.2,4);f.rect(31,m.T+6,2,1,5).rect(31,m.T+8,1,4,5).rect(31,m.T+11,3,1,6)}};
+const LIB={build:BUILD,head:HEAD,hair:HAIR,hat:HAT,eyes:EYES,mouth:MOUTH,beard:BEARD,top:TOP,print:PRINT,bottoms:BOTTOMS,shoes:SHOES,arms:ARMS,extra:EXTRA};
+const LABEL={build:'Build',head:'Face shape',hair:'Hair',hat:'Headwear',eyes:'Eyes',mouth:'Mouth',beard:'Beard',top:'Top',print:'Print',bottoms:'Bottoms',shoes:'Shoes',arms:'Arms',extra:'Extra'};
+const pickable=k=>Object.keys(LIB[k]).filter(v=>!(k==='eyes'&&v==='out')&&!(k==='mouth'&&v==='tongue'));
+/* these belong to one boss each, so others never roll them */
+const OWN={build:['topheavy'],mouth:['fangs'],beard:['long'],hair:['peak'],hat:['nightcap','platypus'],top:['fur'],bottoms:['pyjama','wisp'],shoes:['furboots'],extra:['cape','tail','watch']};
+const BOSS={
+ dodger:{n:'The Leg Day Dodger',q:"Nineteen days. I've redecorated.",p:{build:['topheavy'],arms:['flex'],bottoms:['split'],shoes:['runners','flats'],top:['none','stringer'],extra:['none','chain','belt']}},
+ benchula:{n:'Count Benchula',q:'I vant to spot your bench.',p:{build:['jacked','tank'],hair:['peak'],hat:['none'],mouth:['fangs'],beard:['none','goatee'],extra:['cape'],eyes:['angry','squint','calm'],top:['none','stringer','tank']}},
+ ghost:{n:'The Ghost of Romanian Deadlift',q:'You said you would call.',ghost:1,p:{bottoms:['wisp'],eyes:['wide','sleepy'],mouth:['shout','flat'],arms:['hang','bar','bells'],extra:['none','towel','chain','medal']}},
+ plateaupus:{n:'The Plateaupus',q:'Same weight again? Lovely.',p:{hat:['platypus'],extra:['tail'],build:['dad','average','tank'],eyes:['calm','squint','sleepy'],mouth:['flat','smirk']}},
+ snowman:{n:'The Abdominal Snowman',q:'Core work? Never seen it either.',hair:'#e8f0f5',p:{build:['dad','tank'],top:['fur'],print:['plain'],hair:['curls','long'],beard:['full'],shoes:['furboots'],bottoms:['shorts','split'],hat:['none','beanie','phones'],mouth:['shout','grit','grin'],extra:['none','belt']}},
+ winkle:{n:'Skip Van Winkle',q:'Five more minutes. Or weeks.',p:{hat:['nightcap'],beard:['long'],eyes:['sleepy'],bottoms:['pyjama'],build:['lean','dad','average'],arms:['hang','shaker','hips'],shoes:['slides'],extra:['none','towel']}},
+ gym:{n:'The Gymtimidator',q:'Are you using that bench?',p:{build:['jacked','tank'],arms:['bells','bar'],hat:['headband','backcap'],eyes:['angry','shades'],mouth:['grit','flat'],top:['stringer','tank','cutoff'],extra:['chain','belt']}},
+ past:{n:'Past You',q:'I did that for eight. Just saying.',p:{build:['average'],eyes:['calm','wide'],mouth:['smirk','grin'],top:['tee'],print:['gym'],bottoms:['shorts','long'],extra:['watch'],arms:['hips','hang','shaker'],hat:['none','headband']}},
+ wild:{n:'Anything goes',q:'Nobody knows my split.',p:{}}};
+/* ---------- random, repeatable from a seed ---------- */
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hex=r=>'#'+Math.floor(r()*0x1000000).toString(16).padStart(6,'0'),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),str=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const dist=(a,b)=>{const p=rgb(a),q=rgb(b);return Math.sqrt(2*(p[0]-q[0])**2+4*(p[1]-q[1])**2+3*(p[2]-q[2])**2)};
+const vivid=h=>{const c=rgb(h),a=Math.max(...c),b=Math.min(...c);return a-b>95&&a>120&&(a+b)/2<205&&(a+b)/2>60};
+const mix=(c,d,t)=>c.map((v,i)=>v+(d[i]-v)*t);
+const SKIN=['#f6d3bd','#eab998','#d79c72','#b97a4e','#8f5a38','#65402b','#4a2f22'],HAIRS=['#1d1a1e','#33241d','#5a3825','#8a5a30','#c99a4b','#b4532a','#9b9a9c','#2a2230'];
+function colours(seed,mode,boss){const r=rng(seed^0x5bd1e995),k=r()*(SKIN.length-1),i=Math.floor(k),natural=str(mix(rgb(SKIN[i]),rgb(SKIN[i+1]),k-i)),nh=HAIRS[Math.floor(r()*HAIRS.length)];
+ const roll=ok=>{let h=hex(r),n=0;while(!ok(h)&&n++<500)h=hex(r);return h},wall='#d5dcde';
+ const skin=mode==='any'?roll(h=>vivid(h)&&dist(h,wall)>170):natural,hair=BOSS[boss]?.hair||(mode==='any'?roll(h=>dist(h,skin)>200):dist(nh,skin)>110?nh:'#c99a4b');
+ const top=roll(h=>vivid(h)&&dist(h,skin)>200&&dist(h,wall)>170),bottoms=roll(h=>dist(h,top)>190&&dist(h,skin)>170&&dist(h,'#2a2d30')>120),accent=roll(h=>vivid(h)&&dist(h,top)>230&&dist(h,skin)>190&&dist(h,bottoms)>150);
+ return{skin,hair,top,bottoms,accent}}
+function build(seed,boss,fix={}){const r=rng(seed),s={};for(const k in LIB){const o=BOSS[boss].p[k]||pickable(k).filter(v=>boss==='wild'||!OWN[k]?.includes(v)),v=o[Math.floor(r()*o.length)];s[k]=fix[k]||v}return s}
+/* ---------- put parts together, back to front ---------- */
+function layers(s,bob=0,dead=0){
+ const b=BUILD[s.build],T=25+bob,H=18,top=8+bob,face=HEAD[s.head],hw=j=>face(Math.min(1,j/14)),h={top,hw},ls=[];
+ const L=(slot,o)=>{const l=new Layer(slot,o);ls.push(l);return l},pose=ARMS[s.arms],sw=b.w(.25);
+ const back=L('extra'),hairB=L('hair'),bar=L('arms');
+ if(pose.bar){bar.rect(2,T,60,2,7);for(const x of[3,57])bar.rect(x,T-7,4,16,10);for(const x of[8,54])bar.rect(x,T-5,2,12,5)}
+ /* legs */
+ const lx=CX-b.x,legs=L('bottoms'),pants=L('bottoms'),shoes=L('shoes'),P=BOTTOMS[s.bottoms],leg=[[lx,42],[lx-1,56]];
+ if(s.bottoms==='wisp')pants.prof(41,18,t=>lerp(b.w(1),2.5,t)+Math.sin(t*11)*1.2,9);
+ else{legs.line(leg,b.g,1);if(b.g>4)legs.ell(lx-1.2,51,b.g/2+.3,3.2,1);legs.mir();
+  pants.rect(32-b.w(1),40,b.w(1)*2,4,9);if(P.under){pants.line(cut(leg,.98),b.g+.6,5)}
+  pants.line(cut(leg,P.f),Math.max(4.4,b.g+1.6),9);if(P.cuff)pants.rect(lx-4,54,6,2,10);pants.mir();
+  if(P.stripe)for(let y=42;y<58;y++)for(let x=0;x<N;x++)if(pants.get(x,y)&&x%3===0)pants.set(x,y,4);
+  SHOES[s.shoes](shoes,Math.round(lx-1));shoes.mir()}
+ /* torso, muscle lines, cloth */
+ const torso=L('top'),C=TOP[s.top];torso.rect(28,T-4,8,6,1);torso.prof(T,H,b.w,1);
+ for(let d=1;d<sw-4;d++)for(const q of[-1,1])torso.set(CX+q*(d-.5),T+7-(d>sw-6?1:0),8);torso.rect(31,T+4,2,4,8);
+ if(b.abs){for(let y=9;y<16;y++)torso.set(31+(y%2),T+y,8);for(const y of[10,13])torso.rect(28,T+y,8,1,8)}else torso.rect(31,T+13,2,1,8);
+ for(let y=0;y<H;y++)for(let x=0;x<N;x++)if(torso.get(x,T+y)){const d=Math.abs(x-CX),k=b.w(y/(H-1));if(C.c(d,y/(H-1),k))torso.set(x,T+y,3);if(s.top==='fur'&&(y*2+(x%4<2?x%4:4-x%4))%6<3.4&&d<k-1)torso.set(x,T+y,2)}
+ const pr=PRINT[s.print],on=(x,y)=>torso.get(x,y)===3;
+ if(pr===1){for(let y=8;y<11;y++)for(let x=0;x<N;x++)if(on(x,T+y))torso.set(x,T+y,10)}else if(pr)pr.forEach((q,j)=>[...q].forEach((c,i)=>{const x=Math.round(32-q.length/2)+i,y=T+7+j;if(c!=='.'&&on(x,y))torso.set(x,y,10)}));
+ if(s.top==='hoodie'){torso.rect(26,T+12,12,1,11).rect(25,T+13,1,3,11).rect(38,T+13,1,3,11).rect(29,T+1,1,5,4).rect(34,T+1,1,5,4)}
+ const front=L('extra');
+ /* arms */
+ for(const side of['l','r']){const l=L('arms'),x=32-sw+1,y=T+3,p=(side==='r'&&pose.r||pose.l)(x,y,b),[hx,hy]=p[p.length-1];
+  l.ell(x,y,b.a*.6,b.a*.6,1).line(p.slice(0,2),b.a,1).line(p.slice(1),Math.max(2.4,b.a*.76),1);if(pose.pump)l.ell(x-4,y-1.2,b.a*.62,b.a*.55,1);
+  if(C.s){l.ell(x,y,b.a*.6+.5,b.a*.6+.5,3).line(cut(p,C.s),b.a+.8,3)}else if(s.top==='cutoff')l.ell(x+1.5,y-1,b.a*.5,b.a*.5,3);
+  if(pose.item&&(side==='l'||pose.both))pose.item(l,Math.round(hx),Math.round(hy+(pose.both?2:0)));l.ell(hx,hy+(pose.both?1.5:0),2.5,2.3,1);if(side==='r')l.flip()}
+ if(s.top==='hoodie')L('top').ell(CX,T-1,9.5,3.4,3);
+ /* head */
+ const head=L('head');head.top=top;head.hw=hw;for(const q of[-1,1])head.ell(CX+q*(hw(7)+.8),top+8,1.6,2,1);for(let j=0;j<15;j++)head.row(top+j,hw(j),1);
+ const beard=L('beard',s.beard==='long'?1:0);BEARD[s.beard](beard,head);
+ MOUTH[dead?'tongue':s.mouth](L('mouth',0),top+12);EYES[dead?'out':s.eyes](L('eyes',0),top+6);
+ const hair=L('hair');HAIR[s.hair](hair,hairB,head);if(DOMED.includes(s.hat))for(let y=0;y<top+3;y++)for(let x=0;x<N;x++)hair.set(x,y,0);
+ HAT[s.hat](L('hat'),head);EXTRA[s.extra](back,front,{T,b,sw,torso});
+ return ls}
+/* worn: colours for single slots, so won gear keeps the colours of the boss it came from */
+function paint(cv,ls,c,{grey=0,flash=0,ghost=0,worn={}}={}){
+ const x=cv.getContext('2d'),im=x.createImageData(N,N),B=[24,16,24],ink=[32,22,32],W=[255,250,235];
+ const put=(i,v)=>{if(ghost)v=mix(v,[186,222,242],.36);if(grey){const m=(v[0]*2+v[1]*4+v[2])/7;v=mix(v,[m,m,m],grey)}if(flash)v=mix(v,[255,255,255],flash);im.data.set([v[0],v[1],v[2],ghost?232:255],i*4)};
+ for(const l of ls){const t=rgb((worn.top||c).top),base={1:rgb(c.skin),2:rgb(c.hair),3:t,4:[244,241,232],5:[38,34,42],6:[206,58,60],7:[168,176,184],8:mix(rgb(c.skin),[60,20,20],.34),9:rgb((worn.bottoms||c).bottoms),10:rgb((worn[l.slot]||c).accent),11:mix(t,B,.4),12:[240,184,48]};
+  if(l.o)for(let y=0;y<N;y++)for(let i=0;i<N;i++)if(!l.get(i,y)&&(l.get(i-1,y)||l.get(i+1,y)||l.get(i,y-1)||l.get(i,y+1)))put(y*N+i,ink);
+  for(let y=0;y<N;y++)for(let i=0;i<N;i++){const r=l.get(i,y);if(!r)continue;let v=base[r];
+   if(l.o&&r!==8&&r!==11){const up=!l.get(i,y-1),lf=!l.get(i-1,y),dn=!l.get(i,y+1),rt=!l.get(i+1,y);if((up||lf)&&!dn&&!rt)v=mix(v,W,.28);else if(dn||rt||!l.get(i+2,y)||!l.get(i,y+2))v=mix(v,B,.26)}
+   put(y*N+i,v)}}
+ x.putImageData(im,0,0)}
+/* ---------- page ---------- */
+let S={seed:20261222,boss:'dodger',mode:'natural',pose:'ready',fix:{},wall:7,past:[]},bob=0;
+const seed=()=>Math.floor(Math.random()*2**31);
+function stage(){const s=build(S.seed,S.boss,S.fix),c=colours(S.seed,S.mode,S.boss),d=S.pose==='dead',cv=$('big');paint(cv,layers(s,d?0:bob,d),c,{ghost:BOSS[S.boss].ghost,grey:d?.65:0,flash:S.pose==='hit'?.55:0});cv.style.transform=d?'translateY(16%) rotate(90deg)':S.pose==='hit'?'translateX(12px) rotate(4deg)':'';return[s,c]}
+function show(){const[s,c]=stage(),b=BOSS[S.boss];$('name').textContent=b.n;$('line').textContent=S.pose==='dead'?'Fine. You win this week.':b.q;$('big').setAttribute('aria-label',b.n+' with '+Object.keys(LABEL).map(k=>s[k]+' '+k).join(', '));
+ $('boss').value=S.boss;$('back').disabled=!S.past.length;for(const g of['mode','pose'])for(const e of $(g).children)e.setAttribute('aria-pressed',e.dataset.v===S[g]);
+ $('sw').replaceChildren(...Object.entries(c).map(([k,h])=>{const e=document.createElement('div'),p=rgb(h);e.append(k[0].toUpperCase()+k.slice(1),document.createElement('br'),h);e.style.background=h;e.style.color=p[0]*.3+p[1]*.59+p[2]*.11>140?'#111':'#fff';return e}));
+ for(const k in LABEL){const e=$('p-'+k);e.value=S.fix[k]||'';e.options[0].textContent='Any: '+s[k]}
+ library(c)}
+function crowd(){const r=rng(S.wall),ks=Object.keys(BOSS);$('wall').replaceChildren(...Array.from({length:24},(_,i)=>{const sd=Math.floor(r()*2**31),k=ks[i%ks.length],b=document.createElement('button'),cv=document.createElement('canvas');cv.width=cv.height=N;b.append(cv);b.setAttribute('aria-label','Put '+BOSS[k].n+' on stage');paint(cv,layers(build(sd,k)),colours(sd,S.mode,k),{ghost:BOSS[k].ghost});b.onclick=()=>{go({seed:sd,boss:k,fix:{},pose:'ready'});scrollTo({top:0})};return b}))}
+const PLAIN={build:'average',head:'square',eyes:'calm',mouth:'smirk',beard:'none',hair:'buzz',hat:'none',top:'tank',print:'plain',bottoms:'shorts',shoes:'runners',arms:'hang',extra:'none'};
+const FACE=[16,0,32],CHEST=[12,18,40],ALL=[0,0,64],CROP={build:ALL,head:FACE,hair:[14,1,36],hat:[14,0,36],eyes:FACE,mouth:FACE,beard:[16,8,32],top:CHEST,print:[18,22,28],bottoms:[16,34,30],shoes:[18,42,22],arms:ALL,extra:ALL};
+const BASE={build:{top:'none'},print:{top:'tee'}};
+function library(c){$('lib').replaceChildren(...Object.keys(LABEL).map(k=>{const sec=document.createElement('section'),h=document.createElement('h3'),sh=document.createElement('div'),[a,b,z]=CROP[k];h.textContent=LABEL[k]+' ('+pickable(k).length+')';sh.className='shelf';
+ for(const v of pickable(k)){const f=document.createElement('figure'),cv=document.createElement('canvas'),o=document.createElement('canvas');cv.width=cv.height=N;paint(cv,layers({...PLAIN,...BASE[k],[k]:v}),c);o.width=o.height=z;o.getContext('2d').drawImage(cv,-a,-b);f.append(o,v);sh.append(f)}
+ sec.append(h,sh);return sec}))}
+function go(n){S.past.push({seed:S.seed,boss:S.boss,fix:{...S.fix},pose:S.pose});if(S.past.length>50)S.past.shift();Object.assign(S,n);show()}
+function start(d){if(d&&d.boss)S=d;
+ $('boss').append(...Object.entries(BOSS).map(([k,b])=>new Option(k==='wild'?'Anything goes (no signature parts)':b.n,k)));
+ for(const k in LABEL){const l=document.createElement('label'),e=document.createElement('select');e.id='p-'+k;l.textContent=LABEL[k];e.append(new Option('Random',''),...pickable(k).map(v=>new Option(v,v)));e.onchange=()=>{const fix={...S.fix};e.value?fix[k]=e.value:delete fix[k];go({fix})};l.append(e);$('parts').append(l)}
+ $('boss').onchange=e=>go({boss:e.target.value,fix:{},seed:seed()});$('roll').onclick=()=>go({seed:seed(),pose:'ready'});$('back').onclick=()=>{Object.assign(S,S.past.pop());show()};
+ $('mode').onclick=e=>{if(e.target.dataset.v){S.mode=e.target.dataset.v;show();crowd()}};$('pose').onclick=e=>{if(e.target.dataset.v){S.pose=e.target.dataset.v;show()}};$('again').onclick=()=>{S.wall=seed();crowd()};
+ /* six choices mean 'nothing there', such as bald or no hat */
+ const ks=Object.keys(LIB),n=ks.reduce((a,k)=>a*pickable(k).length,1);$('count').textContent=ks.reduce((a,k)=>a+pickable(k).length,-6)+' drawn parts, about '+Math.round(n/1e9)+' billion combinations before colour.';
+ show();crowd();if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(S.pose==='ready'){bob^=1;stage()}},520)}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>

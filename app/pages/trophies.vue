@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { buildBoss } from '#shared/art/look'
+import type { GameView } from '#shared/game/view'
 
 definePageMeta({ middleware: 'lifter' })
 useHead({ title: 'Trophies | Last Rep Standing' })
 const { setLook } = useGame()
+
+/** Weeks without a trophy in which a gym buddy left something, newest first. */
+const otherWeeks = ({ fighter, trophies }: GameView) =>
+  [...new Set(fighter.loot.filter(l => l.buddy && !trophies.some(t => t.weekStart === l.weekStart)).map(l => l.weekStart))].reverse()
 </script>
 
 <template>
@@ -30,10 +35,20 @@ const { setLook } = useGame()
                 <NuxtLink :to="`/result/${f.weekStart}`" class="font-pixel text-2xl leading-tight font-bold break-words underline-offset-4 hover:underline">{{ f.name }}</NuxtLink>
                 <p class="text-card-quiet">Week of {{ dayLabel(f.weekStart) }}{{ f.replayed ? ', replayed' : '' }}</p>
                 <LootOffer :game="game" :week-start="f.weekStart" />
+                <BuddyParts :game="game" :week-start="f.weekStart" />
               </div>
             </li>
           </ol>
           <p v-if="game.trophies.some(f => f.replayed)" class="text-sm text-card-quiet">Replayed weeks are from before you connected. They don’t count towards your title.</p>
+        </section>
+        <section v-if="otherWeeks(game).length" class="panel on-card grid gap-4" aria-labelledby="buddies">
+          <h2 id="buddies" class="text-3xl">From gym buddies</h2>
+          <p>Parts from weeks when the boss got away, or is still standing.</p>
+          <ol class="grid">
+            <li v-for="week in otherWeeks(game)" :key="week" class="border-t border-line py-3">
+              <BuddyParts :game="game" :week-start="week" :title="`Week of ${dayLabel(week)}`" />
+            </li>
+          </ol>
         </section>
         <section class="panel on-card grid gap-4">
           <h2 class="text-3xl">Change your look</h2>

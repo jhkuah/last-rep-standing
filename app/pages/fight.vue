@@ -23,7 +23,10 @@ const swapped = ref(false)
           New here? <NuxtLink to="/demo" class="font-medium underline underline-offset-4">Play the demo</NuxtLink> to see how a whole week can go.
         </p>
 
-        <DayLog :days="fight.score.days" :unit="game.unit" />
+        <BuddyBox v-if="game.buddies" :buddies="game.buddies" :damage="fight.score.fullDamage" />
+        <DayLog :days="fight.score.days" :unit="game.unit" :beaten="game.buddies?.beaten ?? []">
+          <template #part="{ buddy }"><LootOffer :game="game" :week-start="fight.setup.weekStart" :buddy="buddy" /></template>
+        </DayLog>
         <UpdatedAt :at="game.updatedAt" :stale="game.stale" />
 
         <section v-if="!fight.won" class="grid gap-4 border-t border-line pt-5" aria-label="Change this fight">

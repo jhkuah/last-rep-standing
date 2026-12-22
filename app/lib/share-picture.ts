@@ -10,15 +10,16 @@ const WRITTEN_WEIGHT = /(\d+\s*[x×]\s*)?\d+([.,]\d+)?(\s*[-–]\s*\d+([.,]\d+)?
 const withoutWeights = (text: string) => text.replace(WRITTEN_WEIGHT, '').replace(/\s+/g, ' ').trim()
 
 /** The words on the picture. The first line is the headline. */
-export function sharePictureText({ bossId, name, weekStart, won, replayed, finisherTitle, finisher }: PastFight, title: string, { weights, unit }: { weights: boolean; unit: Unit }): string[] {
+export function sharePictureText({ bossId, name, weekStart, won, replayed, finisherTitle, finisher }: PastFight, title: string, { weights, unit, buddies = 0 }: { weights: boolean; unit: Unit; buddies?: number }): string[] {
   const clean = weights ? (text: string) => text : withoutWeights
   // the lifter is the one speaking here
   const boss = bossId === 'past' ? 'Past Me' : clean(name)
   const week = `Week of ${dayLabel(weekStart)}${replayed ? ', replayed' : ''}`
-  if (!won) return [`${boss} got away`, week, 'There is always another Monday.']
+  const fallen = `${buddies === 1 ? 'one' : buddies} of ${bossId === 'past' ? 'my' : 'his'} gym buddies`
+  if (!won) return [`${boss} got away`, ...(buddies ? [`But I beat ${fallen}`] : []), week, 'There is always another Monday.']
   const workout = clean(finisherTitle ?? '')
   const crit = finisher && (weights ? critText(finisher, unit) : withoutWeights(shortName(finisher.title)))
-  return [`I beat ${boss}`, week, ...(workout ? [`Finished with ${workout}`] : []), ...(crit ? [`Critical hit: ${crit}`] : []), `Title: ${title}`]
+  return [`I beat ${boss}`, ...(buddies ? [`And ${fallen}`] : []), week, ...(workout ? [`Finished with ${workout}`] : []), ...(crit ? [`Critical hit: ${crit}`] : []), `Title: ${title}`]
 }
 
 export const PICTURE = { width: 1080, height: 1350 }

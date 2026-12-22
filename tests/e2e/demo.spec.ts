@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './app'
 
-const health = (page: Page) => page.getByRole('meter', { name: 'Health' })
+const health = (page: Page) => page.getByRole('meter', { name: 'Health', exact: true })
 const armour = (page: Page) => page.getByRole('meter', { name: 'Armour' })
 const value = async (meter: ReturnType<typeof health>) => Number(await meter.getAttribute('aria-valuenow'))
 const push = (page: Page) => page.getByRole('button', { name: 'Log a push workout' })
@@ -36,13 +36,43 @@ test('the demo fight can be played and won without an account', async ({ page, a
   const picture = () => fighter.evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 40, 64, 24).data.join())
   await expect(page.getByText('tiny shorts').first()).toBeVisible()
   const before = await picture()
-  await page.getByRole('button', { name: 'Wear it' }).click()
+  await page.getByRole('group', { name: 'You keep his tiny shorts' }).getByRole('button', { name: 'Wear it' }).click()
   await expect(fighter).toHaveAccessibleName(/tiny shorts/)
   expect(await picture()).not.toBe(before)
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   expect([...hosts]).toEqual([new URL(app.url).host])
   expect(errors).toEqual([])
+})
+
+test('each normal workout beats a gym buddy, and his part can be worn', async ({ page }) => {
+  await page.goto('/demo', { waitUntil: 'networkidle' })
+  const box = page.getByRole('region', { name: 'Gym buddy' })
+  const standing = box.getByRole('heading', { level: 3 }).last()
+  const first = (await standing.textContent())!
+  const meter = box.getByRole('meter', { name: `${first}’s health` })
+  expect(await meter.getAttribute('aria-valuenow')).toBe(await meter.getAttribute('aria-valuemax'))
+  await expect(box).toContainText(/\d+ more sets beat him/)
+
+  await push(page).click()
+  await expect(box).toContainText(`You beat ${first}`)
+  await expect(standing).not.toHaveText(first)
+  const second = (await standing.textContent())!
+  await expect(page.getByRole('listitem').filter({ hasText: new RegExp(`^Beat ${first}`) })).toHaveCount(1)
+  const fighter = page.getByRole('img', { name: /^Your fighter/ })
+  await page.getByRole('group', { name: /^You keep his/ }).getByRole('button', { name: 'Wear it' }).click()
+  await expect(fighter).toHaveAccessibleName(/wearing/)
+
+  await page.getByRole('button', { name: 'Rest a day' }).click()
+  await expect(standing).toHaveText(second)
+  await push(page).click()
+  await expect(box).toContainText(`You beat ${second}`)
+  await expect(page.getByRole('group', { name: /^You keep his/ })).toHaveCount(2)
+  await legs(page).click()
+  for (let i = 0; i < 4 && await push(page).isVisible(); i++) await push(page).click()
+  await page.getByRole('button', { name: 'Start again' }).click()
+  await expect(fighter).toHaveAccessibleName('Your fighter')
+  await expect(standing).toHaveText(first)
 })
 
 test('the demo week ends if the boss is not beaten, and can start again', async ({ page }) => {

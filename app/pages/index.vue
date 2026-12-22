@@ -13,7 +13,7 @@ const bosses = (Object.keys(SEEDS) as BossId[]).map(id => ({ id, name: BOSS_NAME
     <section class="grid gap-5 px-4 pt-4 lg:pt-8">
       <h1 class="max-w-[16ch] text-5xl sm:text-6xl lg:text-7xl">Beat this week's boss with your real workouts</h1>
       <p class="max-w-prose text-lg">
-        Every Monday a gym guy turns up, picked from how you train. Every set you log in Hevy hits him. Beat him before Sunday ends and you keep a piece of his outfit.
+        Every Monday a gym guy turns up, picked from how you train. Every set you log in Hevy hits him, and one of his gym buddies too. The boss takes a good week. A buddy takes one normal workout. Beat either and you keep a piece of his outfit.
       </p>
       <div class="flex flex-wrap gap-3">
         <NuxtLink v-if="about?.connected" to="/fight" class="button button-main">Go to your fight</NuxtLink>
@@ -45,7 +45,7 @@ const bosses = (Object.keys(SEEDS) as BossId[]).map(id => ({ id, name: BOSS_NAME
       </div>
       <div>
         <h2 class="mb-2 text-2xl">You keep his shorts</h2>
-        <p>Dress your fighter in what you win and earn titles. Lose, and it costs you nothing. There is a new boss on Monday either way.</p>
+        <p>Dress your fighter in what you win. Beaten bosses earn you titles. Lose, and it costs you nothing. There is a new boss on Monday either way.</p>
       </div>
     </section>
   </div>

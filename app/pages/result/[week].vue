@@ -33,6 +33,7 @@ const find = ({ lastFight, trophies, replay }: GameView) => [...(lastFight ? [la
               <LootOffer :game="game" :week-start="fight.weekStart" />
             </template>
             <p v-else>That costs you nothing. Your parts and your title stay, and this week has its own boss.</p>
+            <BuddyParts :game="game" :week-start="fight.weekStart" />
             <div class="flex flex-wrap gap-3">
               <NuxtLink to="/fight" class="button">Go to your fight</NuxtLink>
               <NuxtLink to="/trophies" class="button">See your trophies</NuxtLink>

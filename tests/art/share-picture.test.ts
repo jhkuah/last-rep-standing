@@ -37,6 +37,14 @@ describe('the words on the picture', () => {
     expect(text({ bossId: 'past', name: 'Past You' })[0]).toBe('I beat Past Me')
     expect(text({ bossId: 'past', name: 'Past You', won: false })[0]).toBe('Past Me got away')
   })
+  it('counts the gym buddies who fell too', () => {
+    const withBuddies = (buddies: number, fight: Partial<PastFight> = {}) => sharePictureText({ ...won, ...fight }, 'Spotter', { weights: false, unit: 'kg', buddies })
+    expect(withBuddies(2).slice(0, 3)).toEqual(['I beat The Leg Day Dodger', 'And 2 of his gym buddies', 'Week of 21 December 2026'])
+    expect(withBuddies(1)[1]).toBe('And one of his gym buddies')
+    expect(withBuddies(2, { bossId: 'past', name: 'Past You' })[1]).toBe('And 2 of my gym buddies')
+    expect(withBuddies(2, { won: false })).toEqual(['The Leg Day Dodger got away', 'But I beat 2 of his gym buddies', 'Week of 21 December 2026', 'There is always another Monday.'])
+    expect(withBuddies(0)).toEqual(text({}))
+  })
   it('says when a week was replayed', () => expect(text({ replayed: true })[1]).toBe('Week of 21 December 2026, replayed'))
   it('is kind about an escape, without title or workout', () => {
     const lines = text({ won: false })

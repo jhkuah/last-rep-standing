@@ -45,6 +45,13 @@ const WARDROBE: Record<BossId, Partial<Record<Slot, string[]>>> = {
   },
 }
 
+/** The part each boss is known for, given for the first win against him. */
+export const KNOWN_FOR: Record<BossId, GearSlot> = {
+  gymtimidator: 'arms', winkle: 'hat', dodger: 'bottoms', benchula: 'extra', ghost: 'bottoms', plateaupus: 'hat', snowman: 'shoes', past: 'extra',
+}
+/** Only a boss hands these out, so gym buddies never wear them. */
+const isPrize = (slot: Slot, part: string) => (Object.keys(KNOWN_FOR) as BossId[]).some(id => KNOWN_FOR[id] === slot && WARDROBE[id][slot]?.includes(part))
+
 /** Repeatable random numbers from 0 to 1 (mulberry32). */
 export function randomFrom(seed: number) {
   let s = seed | 0
@@ -102,7 +109,7 @@ export const buildBuddy = (seed: number) => roll(seed, null)
 function roll(seed: number, bossId: BossId | null): Figure {
   const random = randomFrom(seed)
   const parts = Object.fromEntries(SLOTS.map((slot) => {
-    const options = (bossId && WARDROBE[bossId][slot]) ?? Object.keys(PARTS[slot]).filter(part => !EXCLUSIVE[slot]?.includes(part))
+    const options = (bossId && WARDROBE[bossId][slot]) ?? Object.keys(PARTS[slot]).filter(part => !EXCLUSIVE[slot]?.includes(part) && (bossId || !isPrize(slot, part)))
     return [slot, options[Math.floor(random() * options.length)]!]
   })) as Record<Slot, string>
   return { parts, colours: rollColours(seed, bossId), gear: {} }

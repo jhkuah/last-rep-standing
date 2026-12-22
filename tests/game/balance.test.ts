@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFight } from '../../shared/game/bosses'
+import { buddiesFor } from '../../shared/game/buddies'
 import { addDays } from '../../shared/game/calendar'
 import { RULES } from '../../shared/game/rules'
 import { scoreWeek } from '../../shared/game/score'
@@ -81,12 +82,18 @@ const fightFor = (weeks: GameWorkout[][], previousBossId: BossId | null) => crea
 })
 const wins = (setup: FightSetup, workouts: GameWorkout[], recovery = false) =>
   Number(scoreWeek(setup, workouts, { recovery, now: new Date(`${addDays(setup.weekStart, 7)}T00:00:00Z`) }).won)
+/** The share of training days on which a gym buddy falls. */
+function buddyRate(setup: FightSetup, workouts: GameWorkout[]) {
+  const score = scoreWeek(setup, workouts, { recovery: false, now: new Date(`${addDays(setup.weekStart, 7)}T00:00:00Z`) })
+  const days = score.days.filter(d => !d.rest).length
+  return days ? [buddiesFor(setup, score, { recovery: false, seed: 1, bossWon: false }).beaten.length / days] : []
+}
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 const usualWeeks = (l: Lifter, rnd: () => number) => Array.from({ length: HISTORY }, (_, w) => trainWeek(l, w, rnd))
 
 /** Plays the real game: every week gets the boss it would really get, then is trained in each way. */
 function play(l: Lifter, lifters = 25, weeksEach = 12) {
-  const results: { asks: boolean; bossId: BossId; usual: number; aim: number; junk: number; recovery: number }[] = []
+  const results: { asks: boolean; bossId: BossId; usual: number; aim: number; junk: number; recovery: number; buddies: number[] }[] = []
   for (let i = 0; i < lifters; i++) {
     const weeks = usualWeeks(l, random(i * 104729 + l.sessions))
     let previous: BossId | null = null
@@ -99,6 +106,7 @@ function play(l: Lifter, lifters = 25, weeksEach = 12) {
       results.push({
         asks: setup.weak !== null, bossId: setup.bossId, usual: wins(setup, [...recent, ...usual]), recovery: wins(setup, [...recent, ...usual], true),
         aim: wins(setup, [...recent, ...trained('aim')]), junk: wins(setup, [...recent, ...trained('junk')]),
+        buddies: [...buddyRate(setup, [...recent, ...usual]), ...buddyRate(setup, [...recent, ...trained('aim')])],
       })
       weeks.push(usual)
     }
@@ -118,6 +126,7 @@ describe.each(Object.entries(LIFTERS))('%s', (name, l) => {
   it('meets enough bosses with a weak spot to judge', () => expect(asking.length).toBeGreaterThan(60))
   it('rarely beats a weak spot by ignoring it', () => expect(rate('usual')).toBeLessThanOrEqual(0.35))
   it('usually wins by aiming for it', () => expect(rate('aim')).toBeGreaterThanOrEqual(0.7))
+  it('beats a gym buddy in most workouts', () => expect(mean(results.flatMap(r => r.buddies))).toBeGreaterThanOrEqual(0.8))
   it('gains almost nothing from junk sets', () => expect(rate('junk') - rate('usual')).toBeLessThanOrEqual(0.1))
   it('cannot lean on Recovery week', () =>
     expect((rate('recovery') + (RULES.recoveryEvery - 1) * rate('usual')) / RULES.recoveryEvery).toBeLessThanOrEqual(0.6))

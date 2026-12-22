@@ -1,4 +1,4 @@
-import { buildBoss, buildBuddy, type Colours, distance, EXCLUSIVE, type Figure, HAIR_TONES, randomFrom, rollColours, SKIN_TONES } from '../art/look'
+import { buildBoss, buildBuddy, type Colours, distance, EXCLUSIVE, type Figure, HAIR_TONES, KNOWN_FOR, randomFrom, rollColours, SKIN_TONES } from '../art/look'
 import { GEAR_SLOTS, type GearSlot, HELD, PARTS } from '../art/parts'
 import type { Buddy } from './buddies'
 import type { BossId, FightSetup } from './types'
@@ -7,10 +7,6 @@ import type { BossId, FightSetup } from './types'
 export interface LootPart { weekStart: string; bossId: BossId; buddy: number; slot: GearSlot; part: string; print: string | null; colours: Colours }
 export interface FighterLook { build: string; head: string; hair: string; beard: string; skin: string; hairColour: string; outfitSeed: number }
 
-/** The part each boss is known for, given for the first win against him. */
-const KNOWN_FOR: Record<BossId, GearSlot> = {
-  gymtimidator: 'arms', winkle: 'hat', dodger: 'bottoms', benchula: 'extra', ghost: 'bottoms', plateaupus: 'hat', snowman: 'shoes', past: 'extra',
-}
 /** Chest fur is his own, not something to wear. */
 const isGear = (slot: GearSlot, part: string) => part !== 'none' && part !== 'fur' && (slot !== 'arms' || HELD.includes(part))
 

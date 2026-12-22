@@ -4,7 +4,8 @@ import { GEAR_SLOTS, PARTS, SLOTS } from '../../shared/art/parts'
 import { buddiesFor, buddyAt, buddyHealth, buddySeedFor, BUDDY_LINES, BUDDY_NAMES } from '../../shared/game/buddies'
 import { type LootPart, partName, pickBuddyLoot, pickLoot } from '../../shared/game/rewards'
 import { scoreWeek } from '../../shared/game/score'
-import type { FightSetup, GameWorkout } from '../../shared/game/types'
+import { BOSS_NAMES } from '../../shared/game/bosses'
+import type { BossId, FightSetup, GameWorkout } from '../../shared/game/types'
 import { at, ex, workout } from '../helpers'
 
 // Usually 15 sets a day, so 17 count and a buddy has 225 health.
@@ -120,6 +121,13 @@ describe('who the buddies are', () => {
         expect(PARTS[slot]).toHaveProperty(parts[slot])
       }
     }
+  })
+  it('never wears the part a boss is known for', () => {
+    const first = (Object.keys(BOSS_NAMES) as BossId[]).flatMap(bossId => Array.from({ length: 60 }, (_, seed) => pickLoot({ ...setup, bossId, seed }, [])))
+    const prizes = new Set(first.map(l => `${l.slot} ${l.part}`))
+    expect(prizes).toContain('bottoms split')
+    expect(prizes).toContain('extra cape')
+    for (let seed = 0; seed < 400; seed++) for (const slot of GEAR_SLOTS) expect(prizes).not.toContain(`${slot} ${buildBuddy(seed).parts[slot]}`)
   })
   it('has enough names and lines, all different and kind', () => {
     const lines = Object.values(BUDDY_LINES).flat()

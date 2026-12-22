@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { BuddiesView } from '#shared/game/buddies'
 import type { Unit } from '#shared/game/lines'
 import type { DayScore } from '#shared/game/types'
 import { critText } from '#shared/game/view'
 
-const { days, unit } = defineProps<{ days: DayScore[]; unit: Unit }>()
+/** The `part` slot offers what a beaten gym buddy left. */
+const { days, unit, beaten } = defineProps<{ days: DayScore[]; unit: Unit; beaten: BuddiesView['beaten'] }>()
 const newestFirst = computed(() => days.toReversed())
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })
 </script>
@@ -16,6 +18,10 @@ const weekday = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString
         <li v-for="w in d.workouts" :key="w.id" class="min-w-0">
           <p class="flex justify-between gap-3"><span class="min-w-0 break-words">{{ w.title }}</span><span class="font-bold tabular-nums">{{ w.damage }}</span></p>
           <p v-for="c in w.crits" :key="c.title" class="text-sm">Critical hit: {{ critText(c, unit) }}</p>
+        </li>
+        <li v-for="b in beaten.filter(b => b.day === d.day)" :key="b.number" class="grid gap-1">
+          <p>Beat {{ b.name }}</p>
+          <slot name="part" :buddy="b.number" />
         </li>
       </ul>
       <span v-else class="text-card-quiet">{{ i ? 'Rest' : 'Nothing yet today' }}</span>

@@ -6,7 +6,7 @@ import { type App, connect, expect, test } from './app'
 const DODGER = 'The Leg Day Dodger'
 const down = (url: URL) => (url.pathname.startsWith('/v1') ? new Response('busy', { status: 503 }) : null)
 const boss = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
-const health = async (page: Page) => Number(await page.getByRole('meter', { name: 'Health' }).getAttribute('aria-valuenow'))
+const health = async (page: Page) => Number(await page.getByRole('meter', { name: 'Health', exact: true }).getAttribute('aria-valuenow'))
 const refocus = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
 const fighter = (page: Page) => page.getByRole('img', { name: /^Your fighter/ }).first()
 const picture = (page: Page) => fighter(page).evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, 64, 64).data.join())
@@ -76,7 +76,7 @@ test('the boss can be swapped once', async ({ page, app }) => {
   await expect(page.getByRole('status').filter({ hasText: 'That was this week’s swap' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Swap boss' })).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible()
+  await expect(page.getByRole('meter', { name: 'Health', exact: true })).toBeVisible()
   await expect(boss(page, DODGER)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Swap boss' })).toHaveCount(0)
 })
@@ -221,6 +221,47 @@ test('trophies are wins only, and can be worn', async ({ page, app }) => {
   await expect(fighter(page)).toHaveAccessibleName('Your fighter, wearing stopwatch')
 })
 
+test('a gym buddy falls to one workout, and his part stays wearable while the boss stands', async ({ page, app }) => {
+  const user = await play(page, app, 'friendly')
+  await openFight(page)
+  const box = page.getByRole('region', { name: 'Gym buddy' })
+  const name = (await box.getByRole('heading', { level: 3 }).textContent())!
+  await app.save(user, 'push')
+  await refocus(page)
+  await expect(box).toContainText(`You beat ${name}`)
+  await expect(box).toContainText('here for your next training day')
+  await expect(page.getByText('Defeated', { exact: true })).toHaveCount(0)
+  const log = page.getByRole('listitem').filter({ hasText: new RegExp(`^Beat ${name}`) })
+  await log.getByRole('button', { name: 'Wear it' }).click()
+  await expect(fighter(page)).toHaveAccessibleName(/wearing/)
+  const worn = (await fighter(page).getAttribute('aria-label'))!.replace('Your fighter, wearing ', '')
+
+  await page.goto('/trophies', { waitUntil: 'networkidle' })
+  await expect(page.getByText('Rookie')).toBeVisible()
+  const part = page.getByRole('region', { name: 'From gym buddies' }).getByRole('button', { name: `${worn} from ${name}` })
+  await expect(part).toHaveAttribute('aria-pressed', 'true')
+  await part.click()
+  await expect(part).toHaveAttribute('aria-pressed', 'false')
+  await expect(fighter(page)).toHaveAccessibleName('Your fighter')
+  await part.click()
+  await expect(part).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(part).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a lost week still shows the gym buddies who fell', async ({ page, app }) => {
+  await play(page, app, 'consoled')
+  const { lastFight } = await game(page)
+  await answer(page, (view) => {
+    const part = view.fighter.loot[0]!
+    for (const [i, from] of ['Kev from Curls', 'Shaker Steve'].entries()) view.fighter.loot.push({ ...part, weekStart: lastFight!.weekStart, buddy: i + 1, worn: false, from })
+  })
+  await page.goto(`/result/${lastFight!.weekStart}`, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/got away$/)
+  await expect(page.getByRole('group', { name: 'From gym buddies' }).getByRole('button')).toHaveCount(2)
+  await expect(page.getByRole('img', { name: /^Picture to share/ })).toHaveAccessibleName(/got away\. But I beat 2 of (his|my) gym buddies/)
+})
+
 test('the fighter’s look changes at once and stays', async ({ page, app }) => {
   await play(page, app, 'stylist')
   await page.goto('/trophies', { waitUntil: 'networkidle' })
@@ -289,7 +330,7 @@ test('a change that fails is taken back and says so', async ({ page, app }) => {
 
 test('every page fits a phone and a wide screen without errors', async ({ page, app }) => {
   const errors: string[] = []
-  await play(page, app, 'fits')
+  await app.save(await play(page, app, 'fits'), 'push')
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => ['error', 'warning'].includes(m.type()) && errors.push(`${m.text()} ${new URL(m.location().url || 'about:blank').pathname}`))
   const { trophies } = await game(page)

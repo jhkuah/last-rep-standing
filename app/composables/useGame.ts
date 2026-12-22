@@ -64,7 +64,8 @@ export function useGame() {
     game, problem, ask, setLook,
     swap: () => change('/api/fight/swap', 'POST'),
     setRecovery: (on: boolean) => change('/api/fight/recovery', 'POST', { on }),
-    wear: (weekStart: string, worn: boolean) => change('/api/fighter', 'PATCH', { weekStart, worn }),
+    /** `buddy` is the number of the gym buddy who left the part, or 0 for the boss. */
+    wear: (weekStart: string, worn: boolean, buddy = 0) => change('/api/fighter', 'PATCH', { weekStart, buddy, worn }),
     setSettings: (settings: { unit?: 'kg' | 'lb'; excluded?: MuscleGroup[] }) => change('/api/settings', 'PATCH', settings),
   }
 }

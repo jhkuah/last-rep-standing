@@ -7,7 +7,9 @@ const canvas = useTemplateRef('canvas')
 const weights = ref(false)
 const file = ref('')
 const failed = ref(false)
-const lines = computed(() => sharePictureText(fight, game.fighter.title, { weights: weights.value, unit: game.unit }))
+const lines = computed(() => sharePictureText(fight, game.fighter.title, {
+  weights: weights.value, unit: game.unit, buddies: game.fighter.loot.filter(l => l.weekStart === fight.weekStart && l.buddy).length,
+}))
 
 let newest = 0
 async function draw() {

@@ -6,20 +6,10 @@ import type { FightView } from '#shared/game/view'
 
 const { view, fighter, fighterLabel, title } = defineProps<{ view: FightView; fighter: Figure; fighterLabel: string; title: string }>()
 
-const HIT_MS = 450
 const name = computed(() => bossName(view.setup))
 const boss = computed(() => buildBoss(view.setup.bossId, view.setup.seed))
-const struck = ref(false)
+const struck = useHit(() => view.score.damage)
 const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' : 'ready'))
-
-let recover: ReturnType<typeof setTimeout> | undefined
-watch(() => view.score.damage, (now, before) => {
-  if (now <= before) return
-  struck.value = true
-  clearTimeout(recover)
-  recover = setTimeout(() => (struck.value = false), HIT_MS)
-})
-onBeforeUnmount(() => clearTimeout(recover))
 </script>
 
 <template>

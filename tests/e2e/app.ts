@@ -4,7 +4,7 @@ import { createServer } from 'node:net'
 import { test as base, expect, type Page } from '@playwright/test'
 import { demoSession, demoWorkouts } from '../../shared/game/demo'
 import { FakeHevy } from '../fake-hevy'
-import { demoTemplates, toHevy } from '../hevy-data'
+import { demoTemplates, fullBody, fullBodyTemplates, toHevy } from '../hevy-data'
 
 const freePort = () => new Promise<number>((resolve) => {
   const probe = createServer().listen(0, () => {
@@ -36,14 +36,14 @@ export async function startApp(env: Record<string, string> = {}) {
   /** A Hevy account with the demo's 16 weeks, or without workouts. It is the one signed in on Hevy's consent page. */
   const lifter = (username: string, { empty = false } = {}) => {
     const now = new Date()
-    const user = fake.addUser(username, empty ? {} : { workouts: demoWorkouts(now).map(toHevy), templates: demoTemplates })
+    const user = fake.addUser(username, empty ? { templates: fullBodyTemplates } : { workouts: demoWorkouts(now).map(toHevy), templates: demoTemplates })
     fake.signedIn = user.id
     return user
   }
   /** Saves a workout in Hevy and lets Hevy tell the app. */
-  const save = async (user: ReturnType<typeof lifter>, kind: 'legs' | 'push') => {
+  const save = async (user: ReturnType<typeof lifter>, kind: 'legs' | 'push' | 'full') => {
     const at = new Date(Date.now() - 1000)
-    const workout = toHevy({ ...demoSession(kind, at), id: `${kind}-${randomBytes(4).toString('hex')}` })
+    const workout = kind === 'full' ? fullBody(at) : toHevy({ ...demoSession(kind, at), id: `${kind}-${randomBytes(4).toString('hex')}` })
     user.workouts.push(workout)
     const body = JSON.stringify({ type: 'workout.created', workoutId: workout.id, userId: user.id })
     const reply = await fetch(`${url}/api/hevy/webhook`, {

@@ -36,7 +36,7 @@ onBeforeUnmount(() => clearTimeout(recover))
         <FigureSprite :figure="fighter" :label="fighterLabel" class="w-full" />
         <figcaption class="pt-1 text-center font-pixel font-medium text-white">{{ title }}</figcaption>
       </figure>
-      <figure class="w-48 shrink-0 pb-7 sm:w-72 lg:w-96">
+      <figure class="w-48 shrink-0 pb-7 max-[359px]:-ml-8 sm:w-72 lg:w-96">
         <FigureSprite :figure="boss" :pose="pose" :label="`${name}, ${view.won ? 'defeated' : 'standing'}`" class="w-full" />
       </figure>
     </div>

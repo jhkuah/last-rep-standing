@@ -20,6 +20,7 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'en' },
       title: 'Last Rep Standing',
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' }],
       meta: [{ name: 'description', content: 'A weekly boss fight powered by your own Hevy workouts.' }],
     },
   },

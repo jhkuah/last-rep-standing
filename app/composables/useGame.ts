@@ -1,63 +1,93 @@
-import type { FighterLook } from '#shared/game/rewards'
+import { dress, fighterFigure, type FighterLook } from '#shared/game/rewards'
 import type { MuscleGroup } from '#shared/game/types'
 import type { GameView } from '#shared/game/view'
 
 const RETRY_MS = 3000
+const status = (error: unknown) => (error as { statusCode?: number }).statusCode
+
+// Used only in the browser, where there is one lifter.
+/** Counts requests. Only the newest one's answer is shown, so a slow one cannot undo a later change. */
+let newest = 0
+/** Changes go one after the other, so the server ends with the last one. */
+let queue: Promise<unknown> = Promise.resolve()
 
 /** The signed-in lifter's game. Pages that use it need the `lifter` middleware. */
 export function useGame() {
   const game = useState<GameView | null>('game', () => null)
-  const problem = ref('')
-  let latest = 0
+  const problem = useState('game-problem', () => '')
 
-  /** Every change answers with the whole game. An answer that was overtaken by a newer request is ignored. */
-  async function send(path: string, method: 'POST' | 'PATCH', body?: Record<string, unknown>): Promise<boolean> {
-    const mine = ++latest
+  /** Returns whether the answer was shown. */
+  async function ask(path: string, method: 'GET' | 'POST' | 'PATCH', body?: Record<string, unknown>): Promise<boolean> {
+    const mine = ++newest
+    const send = () => $fetch<GameView>(path, { method, body })
+    // reading from Hevy can take seconds, and must not hold up changes
+    const answer = path === '/api/sync' ? send() : queue.then(send)
+    if (path !== '/api/sync') queue = answer.catch(() => {})
     try {
-      const answer = await $fetch<GameView>(path, { method, body })
-      if (mine === latest) game.value = answer
+      const view = await answer
+      if (mine !== newest) return false
+      game.value = view
+      return true
+    }
+    catch (error) {
+      if (status(error) === 401) {
+        game.value = null
+        await navigateTo('/connect')
+      }
+      throw error
+    }
+  }
+
+  async function change(path: string, method: 'POST' | 'PATCH', body?: Record<string, unknown>): Promise<boolean> {
+    try {
+      await ask(path, method, body)
       problem.value = ''
       return true
     }
     catch (error) {
-      if ((error as { statusCode?: number }).statusCode === 401) {
-        game.value = null
-        await navigateTo('/connect')
-      }
-      else {
-        problem.value = 'That didn’t work. Check your connection and try again.'
-      }
+      if (status(error) !== 401) problem.value = 'That didn’t work. Check your connection and try again.'
       return false
     }
   }
 
-  const refresh = () => send('/api/sync', 'POST')
+  async function setLook(look: FighterLook) {
+    const before = game.value
+    if (!before) return false
+    const { fighter } = before
+    game.value = { ...before, fighter: { ...fighter, look, figure: dress(fighterFigure(look), fighter.loot.filter(l => l.worn)) } }
+    const done = await change('/api/fighter', 'PATCH', { look })
+    if (!done && toRaw(game.value?.fighter.look) === toRaw(look)) game.value = before
+    return done
+  }
+
   return {
-    game, problem, refresh,
-    swap: () => send('/api/fight/swap', 'POST'),
-    setRecovery: (on: boolean) => send('/api/fight/recovery', 'POST', { on }),
-    wear: (weekStart: string, worn: boolean) => send('/api/fighter', 'PATCH', { weekStart, worn }),
-    setLook: (look: FighterLook) => send('/api/fighter', 'PATCH', { look }),
-    setSettings: (settings: { unit?: 'kg' | 'lb'; excluded?: MuscleGroup[] }) => send('/api/settings', 'PATCH', settings),
+    game, problem, ask, setLook,
+    swap: () => change('/api/fight/swap', 'POST'),
+    setRecovery: (on: boolean) => change('/api/fight/recovery', 'POST', { on }),
+    wear: (weekStart: string, worn: boolean) => change('/api/fighter', 'PATCH', { weekStart, worn }),
+    setSettings: (settings: { unit?: 'kg' | 'lb'; excluded?: MuscleGroup[] }) => change('/api/settings', 'PATCH', settings),
   }
 }
 
 /** Looks for new workouts when the page opens and whenever someone comes back to it. */
 export function useFreshGame() {
-  const { game, refresh } = useGame()
+  const { game, problem, ask } = useGame()
   let timer: ReturnType<typeof setTimeout> | undefined
   let open = true
 
   async function look() {
     clearTimeout(timer)
-    // failing quietly is fine here: the page says how old its data is
-    try { game.value = await $fetch<GameView>('/api/sync', { method: 'POST' }) }
-    catch (error) { if ((error as { statusCode?: number }).statusCode === 401) return void refresh() }
+    try {
+      // a change made meanwhile was shown instead, so read what this sync found
+      if (!await ask('/api/sync', 'POST') && open) await ask('/api/game', 'GET')
+    }
+    catch { /* the page keeps showing what it has, and says how old it is */ }
     if (open && game.value?.status === 'loading') timer = setTimeout(look, RETRY_MS)
   }
   const comeBack = () => { if (document.visibilityState === 'visible') void look() }
 
   onMounted(() => {
+    problem.value = ''
     void look()
     window.addEventListener('focus', comeBack)
     document.addEventListener('visibilitychange', comeBack)

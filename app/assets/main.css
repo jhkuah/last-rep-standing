@@ -39,6 +39,8 @@
 
 @layer base {
   body { @apply bg-brick font-sans text-base text-white; }
+  /* this font draws "fi" as one sign that reads like an A */
+  h1, h2, h3, .font-pixel, .button-main { font-variant-ligatures: none; }
   h1, h2, h3 { @apply font-pixel leading-none font-bold text-balance; }
   :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
   .on-card :focus-visible { outline-color: #2b6fd6; }

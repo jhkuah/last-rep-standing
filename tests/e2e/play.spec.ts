@@ -1,0 +1,309 @@
+import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import type { GameView } from '../../shared/game/view'
+import { type App, connect, expect, test } from './app'
+
+const DODGER = 'The Leg Day Dodger'
+const down = (url: URL) => (url.pathname.startsWith('/v1') ? new Response('busy', { status: 503 }) : null)
+const boss = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
+const health = async (page: Page) => Number(await page.getByRole('meter', { name: 'Health' }).getAttribute('aria-valuenow'))
+const refocus = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+const fighter = (page: Page) => page.getByRole('img', { name: /^Your fighter/ }).first()
+const picture = (page: Page) => fighter(page).evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, 64, 64).data.join())
+const game = async (page: Page) => await (await page.request.get('/api/game')).json() as GameView
+/** Changes what the server answers, for situations that take weeks to reach. */
+const answer = (page: Page, change: (view: GameView) => void) => page.route('**/api/sync', async (route) => {
+  try {
+    const response = await route.fetch()
+    const view = await response.json() as GameView
+    change(view)
+    await route.fulfill({ response, json: view })
+  }
+  catch { /* the page moved on before the answer came */ }
+})
+
+async function play(page: Page, app: App, username: string, options?: { empty: boolean }) {
+  const user = app.lifter(username, options)
+  await connect(page)
+  await expect(page.getByRole('link', { name: 'Fight', exact: true }).last()).toBeVisible()
+  await expect(page.getByRole('heading', { name: options?.empty ? 'The Gymtimidator' : DODGER, level: 2 })).toBeVisible()
+  return user
+}
+const openFight = async (page: Page, name = DODGER) => {
+  await page.goto('/fight', { waitUntil: 'networkidle' })
+  await expect(boss(page, name)).toBeVisible()
+}
+
+test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }))
+test.afterEach(({ app }) => { app.fake.intercept = null })
+
+test('the first screen leads to the fight', async ({ page, app }) => {
+  await play(page, app, 'first')
+  await expect(page.getByText('You keep: stopwatch')).toBeVisible()
+  await page.getByRole('main').getByRole('link', { name: 'Fight' }).click()
+  await expect(page).toHaveURL('/fight')
+  await expect(boss(page, DODGER)).toBeVisible()
+  await expect(page.getByText('Rookie')).toBeVisible()
+  await expect(page.getByText('Updated just now')).toBeVisible()
+})
+
+test('a new workout hits the boss without a reload', async ({ page, app }) => {
+  const user = await play(page, app, 'hitter')
+  await openFight(page)
+  const before = await health(page)
+  await page.evaluate((name) => {
+    const canvas = document.querySelector(`canvas[aria-label^="${name}"]`)!
+    const seen = Object.assign(window, { hits: 0 })
+    new MutationObserver(all => all.forEach((m) => {
+      if (canvas.classList.contains('figure-hit') && !m.oldValue!.includes('figure-hit')) seen.hits++
+    })).observe(canvas, { attributeFilter: ['class'], attributeOldValue: true })
+  }, DODGER)
+  await app.save(user, 'push')
+  await refocus(page)
+  await expect.poll(() => health(page)).toBeLessThan(before)
+  await expect(page.getByText('Push day')).toBeVisible()
+  await refocus(page)
+  await page.waitForTimeout(700)
+  // only set in a page that was never reloaded
+  expect(await page.evaluate(() => (window as never as { hits?: number }).hits)).toBe(1)
+})
+
+test('the boss can be swapped once', async ({ page, app }) => {
+  await play(page, app, 'swapper')
+  await openFight(page)
+  await page.getByRole('button', { name: 'Swap boss' }).click()
+  await expect(boss(page, DODGER)).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'That was this week’s swap' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Swap boss' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible()
+  await expect(boss(page, DODGER)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Swap boss' })).toHaveCount(0)
+})
+
+test('Recovery week halves the health, and can be given back', async ({ page, app }) => {
+  await play(page, app, 'recovers')
+  await openFight(page)
+  const full = await health(page)
+  await page.getByRole('button', { name: 'Start Recovery week' }).click()
+  await expect(page.getByText('Recovery week: no armour')).toBeVisible()
+  expect(Math.abs(await health(page) - full / 2)).toBeLessThanOrEqual(10)
+  await page.getByRole('button', { name: 'End Recovery week' }).click()
+  await expect.poll(() => health(page)).toBe(full)
+})
+
+test('Recovery week says when it returns', async ({ page, app }) => {
+  await play(page, app, 'rested')
+  await answer(page, (view) => { view.fight!.recoveryFrom = '2027-01-18' })
+  await openFight(page)
+  await expect(page.getByRole('button', { name: 'Start Recovery week' })).toBeDisabled()
+  await expect(page.getByText('again from 18 January 2027')).toBeVisible()
+})
+
+test('while Hevy is down, the last fight stays and says how old it is', async ({ page, app }) => {
+  const user = await play(page, app, 'patient')
+  app.fake.intercept = down
+  await app.save(user, 'push')
+  await expect.poll(async () => (await game(page)).stale).toBe(true)
+  await page.clock.setFixedTime(Date.now() + 2 * 3_600_000 + 60_000)
+  await openFight(page)
+  await expect(page.getByText('Updated 2 hours ago')).toBeVisible()
+  await expect(page.getByText('Hevy isn’t answering')).toBeVisible()
+})
+
+test('when Hevy is down at first, the game appears by itself later', async ({ page, app }) => {
+  test.setTimeout(45_000)
+  app.lifter('early')
+  app.fake.intercept = down
+  await connect(page)
+  await expect(page.getByRole('heading', { name: 'Hevy is busy' })).toBeVisible()
+  await expect(page.getByText('We’ll keep trying')).toBeVisible()
+  await page.evaluate(() => Object.assign(window, { same: true }))
+  app.fake.intercept = null
+  await expect(page.getByRole('heading', { name: DODGER, level: 2 })).toBeVisible({ timeout: 30_000 })
+  expect(await page.evaluate(() => (window as never as { same?: boolean }).same)).toBe(true)
+})
+
+test('someone without workouts meets the Gymtimidator, can win, and dresses their fighter', async ({ page, app }) => {
+  const user = await play(page, app, 'new', { empty: true })
+  await expect(page.getByText('Escaped')).toHaveCount(0)
+  await openFight(page, 'The Gymtimidator')
+  await expect(page.getByRole('main').getByRole('link', { name: 'Play the demo' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Swap boss' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Start Recovery week' }).click()
+  await expect(page.getByText('Recovery week: no armour')).toBeVisible()
+
+  await app.save(user, 'full')
+  await refocus(page)
+  await expect(page.getByText('Defeated', { exact: true })).toBeVisible()
+  await expect(page.getByText('Regular')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Recovery week/ })).toHaveCount(0)
+  await page.getByRole('link', { name: 'See your result' }).click()
+
+  await expect(boss(page, 'You beat The Gymtimidator')).toBeVisible()
+  await expect(page.getByText('Full body')).toBeVisible()
+  const bare = await picture(page)
+  await page.getByRole('button', { name: 'Wear it' }).click()
+  await expect(fighter(page)).toHaveAccessibleName(/wearing (dumbbells|loaded barbell)/)
+  const dressed = await picture(page)
+  expect(dressed).not.toBe(bare)
+  await openFight(page, 'The Gymtimidator')
+  await expect(fighter(page)).toHaveAccessibleName(/wearing/)
+  expect(await picture(page)).toBe(dressed)
+
+  await page.goto('/trophies', { waitUntil: 'networkidle' })
+  const trophies = page.getByRole('list', { name: 'Trophies' }).getByRole('listitem')
+  await expect(trophies).toHaveCount(1)
+  await expect(trophies).not.toContainText('replayed')
+  await expect(page.getByText('2 more wins')).toBeVisible()
+  await trophies.getByRole('button', { name: 'Take off' }).click()
+  await expect(fighter(page)).toHaveAccessibleName('Your fighter')
+  expect(await picture(page)).toBe(bare)
+})
+
+test('the picture can be downloaded, with weights only on request', async ({ page, app }) => {
+  await play(page, app, 'sharer')
+  const { trophies, lastFight } = await game(page)
+  await answer(page, (view) => { view.trophies[0]!.finisher = { title: 'Bench Press (Barbell)', kg: 80, reps: 9, seconds: null } })
+  await page.goto(`/result/${trophies[0]!.weekStart}`, { waitUntil: 'networkidle' })
+  const words = page.getByRole('img', { name: /^Picture to share/ })
+  await expect(words).toHaveAccessibleName(/I beat Past Me.*replayed.*Critical hit: Bench Press\. Title: Rookie/)
+  await expect(words).not.toHaveAccessibleName(/\d kg/)
+  await page.getByLabel('Show weights').check()
+  await expect(words).toHaveAccessibleName(/\d kg/)
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download picture' }).click()])
+  expect(download.suggestedFilename()).toBe(`last-rep-standing-${trophies[0]!.weekStart}.png`)
+  const png = readFileSync(await download.path())
+  expect(png.subarray(1, 4).toString()).toBe('PNG')
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350])
+  expect(png.length).toBeGreaterThan(15_000)
+
+  expect(lastFight!.won).toBe(false)
+  await page.goto(`/result/${lastFight!.weekStart}`, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${lastFight!.name} got away`)
+  await expect(words).toHaveAccessibleName(/got away/)
+  await expect(words).not.toHaveAccessibleName(/Title|Rookie/)
+  await expect(page.getByLabel('Show weights')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Wear it' })).toHaveCount(0)
+})
+
+for (const won of [true, false]) {
+  test(`the fight links to last week’s result when it was ${won ? 'won' : 'lost'}`, async ({ page, app }) => {
+    await play(page, app, `last-${won}`)
+    await answer(page, (view) => { view.lastFight!.won = won })
+    await openFight(page)
+    await page.getByRole('link', { name: 'Last week’s result' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(won ? /^You beat / : / got away$/)
+  })
+}
+
+test('a week without a result says so', async ({ page, app }) => {
+  await play(page, app, 'lost')
+  for (const week of ['2020-01-06', 'nonsense']) {
+    await page.goto(`/result/${week}`)
+    await expect(page.getByRole('heading', { name: 'No result for that week' })).toBeVisible()
+  }
+})
+
+test('trophies are wins only, and can be worn', async ({ page, app }) => {
+  await play(page, app, 'collector')
+  const { trophies } = await game(page)
+  await page.goto('/trophies', { waitUntil: 'networkidle' })
+  const items = page.getByRole('list', { name: 'Trophies' }).getByRole('listitem')
+  await expect(items).toHaveCount(trophies.length)
+  await expect(items.first()).toContainText('Past You')
+  await expect(items.first()).toContainText(/Week of \d+ \w+ 20\d\d, replayed/)
+  await expect(page.getByRole('list', { name: 'Trophies' })).not.toContainText(DODGER)
+  await expect(page.getByText('1 more win')).toBeVisible()
+  await items.first().getByRole('button', { name: 'Wear it' }).click()
+  await expect(fighter(page)).toHaveAccessibleName('Your fighter, wearing stopwatch')
+  await page.reload()
+  await expect(fighter(page)).toHaveAccessibleName('Your fighter, wearing stopwatch')
+})
+
+test('the fighter’s look changes at once and stays', async ({ page, app }) => {
+  await play(page, app, 'stylist')
+  await page.goto('/trophies', { waitUntil: 'networkidle' })
+  // the server answers late, and the screen must not wait for it
+  await page.route('**/api/fighter', async (route) => { await new Promise(r => setTimeout(r, 400)); await route.continue() })
+  const sent: unknown[] = []
+  page.on('request', r => r.url().endsWith('/api/fighter') && sent.push(r.postDataJSON().look))
+  const choose = (group: string, name: string) => page.getByRole('group', { name: group }).getByText(name, { exact: true }).click()
+  let last = await picture(page)
+  for (const [group, name] of [['Build', 'Dad bod'], ['Face', 'Big chin'], ['Hair', 'Mohawk'], ['Beard', 'Full']] as const) {
+    await choose(group, name)
+    await expect.poll(() => picture(page), { timeout: 300 }).not.toBe(last)
+    last = await picture(page)
+  }
+  for (const group of ['Skin', 'Hair colour']) {
+    const unused = page.getByRole('group', { name: group, exact: true }).getByRole('radio', { checked: false }).last()
+    await unused.focus()
+    await unused.press('Space')
+    await expect.poll(() => picture(page), { timeout: 300 }).not.toBe(last)
+    last = await picture(page)
+  }
+  await page.getByRole('button', { name: 'Roll new colours' }).click()
+  await expect.poll(() => picture(page), { timeout: 300 }).not.toBe(last)
+  last = await picture(page)
+  await expect.poll(() => sent.length, { timeout: 8000 }).toBe(7)
+  await expect.poll(async () => (await game(page)).fighter.look).toEqual(sent.at(-1))
+  expect(sent.at(-1)).toMatchObject({ build: 'dad', head: 'chin', hair: 'mohawk', beard: 'full' })
+  await page.waitForTimeout(600)
+  expect(await picture(page)).toBe(last)
+  await page.reload()
+  await expect.poll(() => picture(page)).toBe(last)
+})
+
+test('a slow sync does not undo a change made meanwhile', async ({ page, app }) => {
+  await play(page, app, 'racer')
+  let release = () => {}
+  const held = new Promise<void>((done) => { release = done })
+  let answered = () => {}
+  const read = new Promise<void>((done) => { answered = done })
+  await page.route('**/api/sync', async (route) => {
+    const response = await route.fetch()
+    answered()
+    await held
+    await route.fulfill({ response })
+  })
+  await page.goto('/trophies')
+  await read
+  await page.getByRole('group', { name: 'Hair', exact: true }).getByText('Mohawk').click()
+  await expect.poll(async () => (await game(page)).fighter.look.hair).toBe('mohawk')
+  const changed = await picture(page)
+  release()
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(200)
+  expect(await picture(page)).toBe(changed)
+})
+
+test('a change that fails is taken back and says so', async ({ page, app }) => {
+  await play(page, app, 'unlucky')
+  await page.goto('/trophies', { waitUntil: 'networkidle' })
+  const before = await picture(page)
+  await page.route('**/api/fighter', route => route.abort())
+  await page.getByRole('group', { name: 'Hair', exact: true }).getByText('Mohawk').click()
+  await expect(page.getByRole('alert')).toContainText('didn’t work')
+  await expect.poll(() => picture(page)).toBe(before)
+})
+
+test('every page fits a phone and a wide screen without errors', async ({ page, app }) => {
+  const errors: string[] = []
+  await play(page, app, 'fits')
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => ['error', 'warning'].includes(m.type()) && errors.push(`${m.text()} ${new URL(m.location().url || 'about:blank').pathname}`))
+  const { trophies } = await game(page)
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 812 })
+    for (const path of ['/', '/connect', '/privacy', '/welcome', '/fight', `/result/${trophies[0]!.weekStart}`, '/trophies', '/settings']) {
+      await page.goto(path, { waitUntil: 'networkidle' })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} at ${width}`).toBeLessThanOrEqual(0)
+      const stretched = await page.locator('canvas.figure').evaluateAll(all => all.filter((c) => {
+        const { paddingLeft, paddingTop } = getComputedStyle(c)
+        return Math.abs(c.clientWidth - 2 * parseFloat(paddingLeft) - (c.clientHeight - 2 * parseFloat(paddingTop))) > 1
+      }).length)
+      expect(stretched, `${path} at ${width}`).toBe(0)
+    }
+  }
+  expect(errors).toEqual([])
+})

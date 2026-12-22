@@ -8,8 +8,9 @@ const { problem } = useGame()
 
 <template>
   <div v-if="game?.status === 'ready' && game.fight">
-    <p v-if="problem" role="alert" class="mx-4 mb-4 max-w-prose border-4 border-hot bg-brick-deep p-3 font-medium">{{ problem }}</p>
     <slot :game="game" :fight="game.fight" />
+    <!-- stays in view on long pages, and comes to rest below them -->
+    <p v-if="problem" role="alert" class="sticky bottom-4 z-20 mx-4 mt-4 max-w-prose border-4 border-hot bg-brick-deep p-3 font-medium text-white">{{ problem }}</p>
   </div>
 
   <div v-else-if="game?.status === 'reconnect'" class="mx-4 panel on-card grid max-w-prose gap-4">

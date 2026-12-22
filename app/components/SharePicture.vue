@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DARE } from '#shared/game/dares'
 import type { GameView, PastFight } from '#shared/game/view'
 import { drawSharePicture, PICTURE, sharePictureText } from '~/lib/share-picture'
 
@@ -8,7 +9,7 @@ const weights = ref(false)
 const file = ref('')
 const failed = ref(false)
 const lines = computed(() => sharePictureText(fight, game.fighter.title, {
-  weights: weights.value, unit: game.unit, buddies: game.fighter.loot.filter(l => l.weekStart === fight.weekStart && l.buddy).length,
+  weights: weights.value, unit: game.unit, buddies: game.fighter.loot.filter(l => l.weekStart === fight.weekStart && l.buddy && l.buddy !== DARE).length,
 }))
 
 let newest = 0

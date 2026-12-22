@@ -53,8 +53,8 @@ One dare a week, from an eighth gym buddy who does not fight. He is wearing what
 - Picked by chance from those that fit, not the same kind twice in a row. Muscles left out
   never come up, nor does the weak spot of the week's boss.
 - Never heavier, never more sets than usual, never more days.
-- Two prizes for each gym, 14 in all, that no boss or buddy wears. First the one you do not
-  have, then either in new colours.
+- Two prizes for each gym, 14 in all, that no boss or buddy wears. First what you do not have
+  from this gym, then from earlier ones, then any of them in new colours.
 - One swap a week. The prize stays, so swapping is not a way to choose it.
 - Missing it costs nothing and nothing is said about it. A new one comes on Monday.
 - A dare does not count for titles or gyms and does no damage.

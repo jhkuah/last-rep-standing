@@ -34,7 +34,7 @@ const bosses = (Object.keys(SEEDS) as BossId[]).map(id => ({ id, name: BOSS_NAME
       </ul>
     </section>
 
-    <section class="grid gap-6 px-4 sm:grid-cols-3">
+    <section class="grid gap-6 px-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
         <h2 class="mb-2 text-2xl">He knows your habits</h2>
         <p>More than ten days with no legs logged can bring the Leg Day Dodger. His armour halves your damage until you do the one thing he is counting on you not to do.</p>
@@ -45,7 +45,15 @@ const bosses = (Object.keys(SEEDS) as BossId[]).map(id => ({ id, name: BOSS_NAME
       </div>
       <div>
         <h2 class="mb-2 text-2xl">You keep his shorts</h2>
-        <p>Dress your fighter in what you win. Beaten bosses earn you titles. When one falls, the next walks in, and later workouts give you a head start on him. Lose, and it costs you nothing.</p>
+        <p>Dress your fighter in what you win. When a boss falls, the next walks in, and later workouts give you a head start on him. Lose, and it costs you nothing.</p>
+      </div>
+      <div>
+        <h2 class="mb-2 text-2xl">Seven gyms, one arena</h2>
+        <p>Your wins take you from a garage gym to the arena. Every gym after the garage has an owner to beat before you move on, and every gym you clear earns you a title.</p>
+      </div>
+      <div>
+        <h2 class="mb-2 text-2xl">I dare you to rest</h2>
+        <p>Each week a gym buddy dares you to do something you rarely do: take two days off, warm up, go lighter, or say hello to a lift you left behind. Never to lift heavier or train more.</p>
       </div>
     </section>
   </div>

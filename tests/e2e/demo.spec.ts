@@ -116,6 +116,24 @@ test('the next boss comes as soon as the last one falls, and starts his week hur
   await expect(beaten(page)).toHaveCount(0)
 })
 
+test('two days off do the weekly dare, and its prize can be worn', async ({ page }) => {
+  await page.goto('/demo', { waitUntil: 'networkidle' })
+  const dare = page.getByRole('region', { name: 'Weekly dare' })
+  await expect(dare.getByText('Take two days off in a row this week.')).toBeVisible()
+  await expect(dare.getByText('Do it and you keep his sunglasses.')).toBeVisible()
+  await expect(dare.getByRole('button')).toHaveCount(0)
+  const before = await value(health(page))
+  await page.getByRole('button', { name: 'Rest a day' }).click()
+  await expect(dare.getByRole('button')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Rest a day' }).click()
+  await expect(dare.getByText('You did it.')).toBeVisible()
+  expect(await value(health(page))).toBe(before)
+  await dare.getByRole('button', { name: 'Wear it' }).click()
+  await expect(page.getByRole('img', { name: /^Your fighter.*sunglasses/ }).first()).toBeVisible()
+  await dare.getByRole('button', { name: 'Take off' }).click()
+  await expect(page.getByRole('img', { name: /sunglasses/ })).toHaveCount(0)
+})
+
 test('the demo week ends if the boss is not beaten, and can start again', async ({ page }) => {
   await page.goto('/demo', { waitUntil: 'networkidle' })
   const rest = page.getByRole('button', { name: 'Rest a day' })

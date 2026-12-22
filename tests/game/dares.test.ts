@@ -219,7 +219,7 @@ describe('how it is told', () => {
     [{ kind: 'rest' }, 'Take two days off in a row this week. They count once both are over.'],
     [{ kind: 'revisit', templateId: 'x', title: 'Front Squat (Barbell)', daysSince: 46 }, 'Do one set of Front Squat. The last one was 6 weeks ago.'],
     [{ kind: 'warmup' }, 'In one workout, log a warm-up set before every lift of 8 reps or fewer.'],
-    [{ kind: 'lighter', templateId: 'x', title: 'Bench Press', belowKg: 80, minReps: 11 }, 'Do one set of Bench Press with less than 80 kg, for 11 reps or more.'],
+    [{ kind: 'lighter', templateId: 'x', title: 'Bench Press', belowKg: 80, minReps: 11 }, 'Do one set of Bench Press lighter than your usual 80 kg, for 11 reps or more.'],
     [{ kind: 'least', group: 'core' }, 'Do 2 sets for your core. It had little work in the last 4 weeks.'],
   ]
   const shown = (task: object, over = {}) => dareView(placed(task), { seed: 77, unit: 'kg', done: false, canSwap: true, ...over })

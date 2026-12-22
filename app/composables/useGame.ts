@@ -78,6 +78,7 @@ export function useGame() {
   return {
     game, problem, ask, setLook, setSettings,
     swap: () => change('/api/fight/swap', 'POST'),
+    swapDare: () => change('/api/fight/dare', 'POST'),
     setRecovery: (on: boolean) => change('/api/fight/recovery', 'POST', { on }),
     /** `buddy` is the number of the gym buddy who left the part, or 0 for the boss. */
     wear: (weekStart: string, worn: boolean, buddy = 0) => change('/api/fighter', 'PATCH', { weekStart, buddy, worn }),

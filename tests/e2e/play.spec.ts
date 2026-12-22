@@ -102,6 +102,32 @@ test('the tour shows the way, and the owner of a gym stands at its end', async (
   await expect(page.getByRole('button', { name: 'Swap his weak spot' })).toBeEnabled()
 })
 
+test('the dare can be swapped once, and what it gives can be worn', async ({ page, app }) => {
+  const user = await play(page, app, 'daring')
+  await openFight(page)
+  const box = page.getByRole('region', { name: 'Weekly dare' })
+  const first = (await game(page)).dare!
+  await expect(box.getByText(first.task)).toBeVisible()
+  await box.getByRole('button', { name: 'Swap dare' }).click()
+  await expect(box.getByRole('status')).toHaveText('That was this week’s swap.')
+  await expect(box.getByText(first.task)).toHaveCount(0)
+  await expect(box.getByRole('button', { name: 'Swap dare' })).toHaveCount(0)
+  const { dare } = await game(page)
+  expect(dare!.prize).toEqual(first.prize)
+  await expect(box.getByText(dare!.task)).toBeVisible()
+
+  // the server says it is done, with the part that came with it
+  await answer(page, (view) => {
+    view.dare = { ...view.dare!, done: true, line: 'Fair’s fair. It’s yours.' }
+    view.fighter.loot.push({ weekStart: view.fight!.setup.weekStart, bossId: 'dodger', buddy: 8, ...view.dare.prize, print: null, colours: view.dare.figure.colours, worn: false, from: view.dare.name })
+  })
+  await app.save(user, 'push')
+  await openFight(page)
+  await expect(box.getByText('You did it.')).toBeVisible()
+  await expect(box.getByText('The next dare comes on Monday.')).toBeVisible()
+  await expect(box.getByRole('button', { name: 'Wear it' })).toBeVisible()
+})
+
 test('Recovery week halves the health, and can be given back', async ({ page, app }) => {
   await play(page, app, 'recovers')
   await openFight(page)

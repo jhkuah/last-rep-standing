@@ -2,6 +2,7 @@
 import { createFight } from '#shared/game/bosses'
 import { buddiesFor, buddySeedFor } from '#shared/game/buddies'
 import { addDays, weekStartOf } from '#shared/game/calendar'
+import { DARE, type Dare, dareDone, dareView, pickDareLoot } from '#shared/game/dares'
 import { DEMO_SEED, DEMO_ZONE, demoReplays, demoSession, demoWorkouts } from '#shared/game/demo'
 import { dress, fighterFigure, type LootPart, pickBuddyLoot, pickLoot, startingLook, titleFor } from '#shared/game/rewards'
 import type { FightSetup, GameWorkout } from '#shared/game/types'
@@ -10,6 +11,8 @@ import { toFightView } from '#shared/game/view'
 useHead({ title: 'Demo fight | Last Rep Standing' })
 
 const FIGHTER_SEED = 4243
+/** The one dare that the buttons here can do. */
+const REST: Dare = { kind: 'rest', gym: 0, prize: { slot: 'hat', part: 'shades' } }
 const opened = useState('demo-opened', () => new Date().toISOString())
 const today = new Date(opened.value)
 const history = demoWorkouts(today)
@@ -20,7 +23,7 @@ const setup = createFight({ workouts: history, weekStart: monday, timeZone: DEMO
 // The demo runs on its own clock: each choice uses up one day.
 const day = ref(0)
 const logged = ref<GameWorkout[]>([])
-/** The numbers of the buddies whose parts are worn. The boss is 0. */
+/** The numbers of the buddies whose parts are worn. The boss is 0, and the one who dares is 8. */
 const wearing = ref<number[]>([])
 const clock = (dayIndex: number, hour: number) => new Date(`${addDays(monday, dayIndex)}T${String(hour).padStart(2, '0')}:00:00Z`)
 
@@ -37,10 +40,13 @@ const next = computed(() => {
   }), 1) : null
 })
 const stage = computed(() => next.value ?? view.value)
-const buddies = computed(() => buddiesFor(setup, view.value.score, { recovery: false, seed: buddySeedFor(DEMO_SEED, monday), bossWon: view.value.won }))
+const buddySeed = buddySeedFor(DEMO_SEED, monday)
+const buddies = computed(() => buddiesFor(setup, view.value.score, { recovery: false, seed: buddySeed, bossWon: view.value.won }))
+const dare = computed(() => dareView(REST, { seed: buddySeed, unit: 'kg', canSwap: false, done: dareDone(REST, logged.value, { setup, until: clock(day.value, 12) }) }))
 const loot = computed(() => {
   const parts: LootPart[] = []
   for (const buddy of buddies.value.beaten) parts.push(pickBuddyLoot(setup, buddy, parts))
+  if (dare.value.done) parts.push(pickDareLoot(setup, REST, buddySeed))
   if (view.value.won) parts.push(pickLoot(setup, []))
   return parts.map(part => ({ ...part, worn: wearing.value.includes(part.buddy) }))
 })
@@ -85,6 +91,9 @@ function startAgain() {
 
         <GymTour :wins="view.won ? 1 : 0" class="border-t border-line pt-5" />
         <BuddyBox :buddies="buddies" :damage="view.score.fullDamage" />
+        <DareBox :dare="dare">
+          <template v-for="part in loot" :key="part.buddy"><WearPart v-if="part.buddy === DARE" :part="part" @wear="on => wear(part, on)" /></template>
+        </DareBox>
         <DayLog :days="view.score.days" unit="kg" :beaten="buddies.beaten" :early="next && { name: next.name, headStart: next.score.headStart }">
           <template #part="{ buddy }">
             <template v-for="part in loot" :key="part.buddy"><WearPart v-if="part.buddy === buddy" :part="part" @wear="on => wear(part, on)" /></template>

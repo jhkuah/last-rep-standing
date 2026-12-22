@@ -107,6 +107,18 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - someone who had already won this week when this went live gets the next boss when they open the game.
 - his fall is shown in the box, not on stage — the next one is already there — the hit animation of the winning workout is not seen.
 
+## Gym tour and weekly dares
+
+- the garage has no owner, although every gym was to have one — its last win is also everyone's first, and the first boss should be the one picked from your training — one owner fewer.
+- an owner has the health, armour and weak spot of the boss that week would have had, and the page says whom he fights like — the balance stays as tested — his fight differs from others only in looks, words and prize.
+- gym and owner are worked out from the wins, not stored — a win that comes in late can turn the boss on stage into the owner, but never changes a fight that is over — someone may see the boss change his face, with the same health left.
+- weeks from before someone connected are practice in the garage — titles do not count them either — none.
+- someone new gets the rest dare for as long as we know fewer than 3 weeks of theirs — we cannot say what is usual yet — the same dare up to three times.
+- a dare can be done already when it appears, if someone connects in the middle of a week — the days before count for the boss and buddies too — a first prize for nothing.
+- a day without workouts counts only up to the last time we could read Hevy — a broken connection would otherwise look like rest — someone who does not open the game gets the prize at the next visit, up to two days after Sunday.
+- when both prizes of a gym are won, dares give what was missed in earlier gyms, then known ones in new colours — the arena goes on for as long as someone plays — three gold prizes have only one look and are not given twice.
+- the upgrade only adds three columns to the fights table; fights that are open get their dare at the next visit — nothing to convert — none.
+
 ## Small things left for later
 
 - a custom exercise whose muscle is changed in Hevy keeps its old muscle here until another unknown exercise makes us read the list again.

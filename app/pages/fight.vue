@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { DARE } from '#shared/game/dares'
+
 definePageMeta({ middleware: 'lifter' })
 useHead({ title: 'This week’s fight | Last Rep Standing' })
 
-const { swap, setRecovery } = useGame()
+const { swap, swapDare, setRecovery } = useGame()
 const swapped = ref(false)
+const dareSwapped = ref(false)
 </script>
 
 <template>
@@ -27,9 +30,13 @@ const swapped = ref(false)
 
         <GymTour :wins="game.fighter.wins" class="border-t border-line pt-5" />
 
-        <!-- the days and the gym buddies are this week's, also when the next boss is here -->
+        <!-- the days, the gym buddies and the dare are this week's, also when the next boss is here -->
         <template v-for="week in [game.beaten ?? fight]" :key="week.setup.weekStart">
           <BuddyBox v-if="game.buddies" :buddies="game.buddies" :damage="week.score.fullDamage" />
+          <DareBox v-if="game.dare" :dare="game.dare" @swap="swapDare().then(done => (dareSwapped = done))">
+            <LootOffer :game="game" :week-start="week.setup.weekStart" :buddy="DARE" />
+            <template #swapped><p role="status" :class="{ 'sr-only': !dareSwapped }">{{ dareSwapped ? 'That was this week’s swap.' : '' }}</p></template>
+          </DareBox>
           <DayLog :days="week.score.days" :unit="game.unit" :beaten="game.buddies?.beaten ?? []" :early="fight.startsOn ? { name: fight.name, headStart: fight.score.headStart } : null">
             <template #part="{ buddy }"><LootOffer :game="game" :week-start="week.setup.weekStart" :buddy="buddy" /></template>
           </DayLog>

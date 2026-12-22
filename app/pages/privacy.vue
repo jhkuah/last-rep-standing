@@ -14,7 +14,7 @@ const { data: about } = await useFetch('/api/about', { key: 'about' })
         <li>Your Hevy user number and username.</li>
         <li>Your workouts from the last 16 weeks: title, date, exercises, and each set's weight, reps, distance and time. Notes, descriptions and routines are left out.</li>
         <li>The muscle each of your own exercises trains.</li>
-        <li>Your fights, trophies, won parts, fighter, time zone and settings.</li>
+        <li>Your fights, dares, trophies, won parts, fighter, time zone and settings.</li>
         <li>The keys Hevy gives us to read your workouts, encrypted.</li>
       </ul>
       <p>One cookie keeps you signed in for up to 180 days. Another exists for at most 10 minutes while you are on Hevy's page. There are no tracking cookies.</p>

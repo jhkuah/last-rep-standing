@@ -6,6 +6,8 @@ Every Monday a gym guy turns up, picked from how you train. No legs for a while?
 
 One of his gym buddies is always there too. A buddy takes about one normal workout, so nearly every session beats someone.
 
+Your wins take you through seven gyms, from a garage to the arena. Each has its own room, its own crowd and, after the garage, an owner to beat before you move on. Once a week a gym buddy dares you to do something you rarely do, such as two days off in a row or a warm-up before every heavy lift. Dares never ask for more weight, more days or more sets than usual.
+
 This is an independent project that uses the Hevy API. It is not made, run or endorsed by Hevy.
 
 ## Try it

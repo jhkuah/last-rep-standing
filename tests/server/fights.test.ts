@@ -164,7 +164,8 @@ describe('connecting', () => {
     const wins = fights.filter(f => f.wonAt)
     expect(wins.length).toBeGreaterThanOrEqual(3)
     expect(wins.every(f => f.replayed && f.closedAt)).toBe(true)
-    expect(loot.map(l => l.weekStart)).toEqual([wins.at(-1)!.weekStart])
+    // this week's dare can be done already
+    expect(loot.filter(l => l.buddy !== DARE).map(l => l.weekStart)).toEqual([wins.at(-1)!.weekStart])
     const view = await gameView(w.deps, id, w.clock.now())
     expect(view.fighter.wins).toBe(0)
     expect(view.trophies).toHaveLength(wins.length)

@@ -87,6 +87,13 @@ One of the boss's gym buddies is there all week, so every workout has someone to
 - Buddies keep coming after the boss falls. One still standing on Sunday goes home, and
   nothing is lost. Replayed weeks have none.
 
+### Gym tour and weekly dares
+
+Wins since connecting lead through seven gyms at the counts of the titles. The win that
+clears a gym is against its owner, except in the garage. One dare a week, from an eighth
+gym buddy, gives a part no one else leaves. Rules, screens and reasons are in
+[the design for both](docs/superpowers/specs/2026-12-22-gym-tour-and-dares-design.md).
+
 ### When the boss falls
 
 Next week's boss takes his place at once. His deadline is the Sunday after, so workouts

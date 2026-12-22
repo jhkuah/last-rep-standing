@@ -15,7 +15,7 @@ const next = computed(() => buddies.now && { ...buddies.now, figure: buildBuddy(
     <p v-if="!buddies.beaten.length">Your workouts hit him too. Beat him and you keep a piece of his outfit.</p>
     <div aria-live="polite" :class="{ contents: !fallen }">
       <div v-if="fallen" class="buddy">
-        <div class="wall"><FigureSprite :figure="fallen.figure" :pose="struck ? 'hit' : 'defeated'" :label="`${fallen.name}, beaten`" class="w-full" /></div>
+        <div class="buddy-wall"><FigureSprite :figure="fallen.figure" :pose="struck ? 'hit' : 'defeated'" :label="`${fallen.name}, beaten`" class="w-full" /></div>
         <div class="grid content-start gap-1">
           <h3 class="text-2xl">You beat {{ fallen.name }}</h3>
           <p>“{{ fallen.line }}”</p>
@@ -23,7 +23,7 @@ const next = computed(() => buddies.now && { ...buddies.now, figure: buildBuddy(
       </div>
     </div>
     <div v-if="next" class="buddy">
-      <div class="wall"><FigureSprite :figure="next.figure" :pose="struck && !fallen ? 'hit' : 'ready'" :label="`${next.name}, standing`" class="w-full" /></div>
+      <div class="buddy-wall"><FigureSprite :figure="next.figure" :pose="struck && !fallen ? 'hit' : 'ready'" :label="`${next.name}, standing`" class="w-full" /></div>
       <div class="grid content-start gap-2">
         <h3 class="text-2xl">{{ next.name }}</h3>
         <p>“{{ next.line }}”</p>
@@ -34,8 +34,3 @@ const next = computed(() => buddies.now && { ...buddies.now, figure: buildBuddy(
     </div>
   </section>
 </template>
-
-<style scoped>
-.buddy { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 1rem; }
-.wall { align-self: start; overflow: hidden; background: linear-gradient(var(--floor), var(--floor)) bottom / 100% 1rem no-repeat, var(--wall); }
-</style>

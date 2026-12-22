@@ -172,7 +172,7 @@ function taskText(dare: Dare, unit: Unit): string {
     case 'rest': return 'Take two days off in a row this week. They count once both are over.'
     case 'revisit': return `Do one set of ${shortName(dare.title)}. The last one was ${Math.floor(dare.daysSince / 7)} weeks ago.`
     case 'warmup': return `In one workout, log a warm-up set before every lift of ${HEAVY_REPS} reps or fewer.`
-    case 'lighter': return `Do one set of ${shortName(dare.title)} with less than ${showWeight(dare.belowKg, unit)}, for ${dare.minReps} reps or more.`
+    case 'lighter': return `Do one set of ${shortName(dare.title)} lighter than your usual ${showWeight(dare.belowKg, unit)}, for ${dare.minReps} reps or more.`
     case 'least': return `Do ${LEAST_SETS} sets for your ${dare.group}. ${PLURAL.includes(dare.group) ? 'They' : 'It'} had little work in the last 4 weeks.`
   }
 }

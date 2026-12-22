@@ -52,6 +52,9 @@
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center border-2 border-card-ink bg-card px-4 py-1.5 font-medium text-card-ink;
   }
   .button:hover { @apply underline underline-offset-4; }
+  /* a gym buddy next to what he says */
+  .buddy { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 1rem; }
+  .buddy-wall { align-self: start; overflow: hidden; background: linear-gradient(var(--floor), var(--floor)) bottom / 100% 1rem no-repeat, var(--wall); }
   .button:disabled { @apply cursor-not-allowed no-underline opacity-55; }
   .button-main { @apply border-ink bg-hot font-pixel text-xl font-bold text-ink; }
   .panel { @apply bg-card p-4 text-card-ink sm:p-5; }

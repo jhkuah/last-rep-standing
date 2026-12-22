@@ -6,7 +6,7 @@ const DAY = 86_400_000
 const TOLERANCE = 1e-6
 const HIGHEST_CRIT_REPS = 12
 
-interface DatedWorkout { workout: GameWorkout; day: string }
+export interface DatedWorkout { workout: GameWorkout; day: string }
 interface Tally { byWorkout: Map<string, number>; crits: Map<string, Crit[]>; trainingDays: Set<string>; have: number; total: number }
 
 export const estimatedMax = (kg: number, reps: number) => kg * (1 + reps / 30)
@@ -15,7 +15,7 @@ const isWeak = (e: GameExercise, weak: WeakSpot) =>
   weak !== null && (weak.type === 'group' ? e.group === weak.group : e.templateId === weak.templateId)
 
 /** Workouts from `from` to `to`, inclusive, oldest first. */
-function between(workouts: GameWorkout[], from: string, to: string, timeZone: string): DatedWorkout[] {
+export function workoutsBetween(workouts: GameWorkout[], from: string, to: string, timeZone: string): DatedWorkout[] {
   // a day of slack on both sides covers every time zone, and skips costly date formatting for the rest
   const earliest = Date.parse(from) - DAY
   const latest = Date.parse(to) + 2 * DAY
@@ -27,7 +27,7 @@ function between(workouts: GameWorkout[], from: string, to: string, timeZone: st
     .filter(({ day }) => day >= from && day <= to)
 }
 
-const bestStrength = (sets: GameSet[]) =>
+export const bestStrength = (sets: GameSet[]) =>
   Math.max(0, ...sets.filter(s => s.kg && s.reps && s.reps <= HIGHEST_CRIT_REPS).map(s => estimatedMax(s.kg!, s.reps!)))
 
 /**
@@ -63,7 +63,7 @@ const meetsGoal = (set: GameSet, goal: Goal) =>
 
 /** Full damage, critical hits and goal progress for one week, before armour. */
 function tally(weekStart: string, weak: WeakSpot, goal: Goal, workouts: GameWorkout[], setLimit: number, timeZone: string, floor: number): Tally {
-  const recent = between(workouts, addDays(weekStart, -RULES.bestWindowDays), addDays(weekStart, 6), timeZone)
+  const recent = workoutsBetween(workouts, addDays(weekStart, -RULES.bestWindowDays), addDays(weekStart, 6), timeZone)
   const week = recent.filter(w => w.day >= weekStart)
   const result: Tally = { byWorkout: new Map(), crits: new Map(), trainingDays: new Set(), have: 0, total: 0 }
   const allDays = new Set(recent.filter(w => w.workout.exercises.some(e => e.sets.length)).map(w => w.day))
@@ -128,7 +128,7 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
   const goal = recovery ? null : setup.goal
   const health = recovery ? Math.round(setup.health * RULES.recoveryHealth) : setup.health
   const started = workouts.filter(w => Date.parse(w.startedAt) <= now.getTime())
-  const week = between(started, weekStart, lastDay, timeZone)
+  const week = workoutsBetween(started, weekStart, lastDay, timeZone)
 
   const resultFor = (list: GameWorkout[]) => {
     const t = tally(weekStart, weak, goal, list, setLimit, timeZone, recovery ? RULES.recoveryFloor : RULES.floor)

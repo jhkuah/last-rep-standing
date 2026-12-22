@@ -87,23 +87,29 @@ muscle to legs.
 
 ### Simulated results
 
-Five made-up lifter types, 240 simulated weeks per type and situation:
+Five made-up lifter types, 90 lifters each, 12 weeks each, playing the real rules with the
+bosses they would really meet (`tests/game/balance.test.ts`):
 
-| Situation | Win rate across types |
+| Situation, against a boss with a weak spot | Win rate across types |
 |---|---|
-| Usual week, ignores weak spot | 16–29% |
-| Usual week, swaps sets to meet the goal | 75–97% |
-| Adds 10 junk sets per workout | 18–30% |
-| Recovery week, training lighter | 70–91% |
-| Recovery week, training as normal, ignores weak spot | 98–100%, so it is limited to once every 4 weeks (37–47% overall) |
-| Misses one workout, still meets the goal | 75–100% (only 16% if training twice a week) |
+| Usual week, ignores weak spot | 8–20% |
+| Usual week, moves sets over to meet the goal | 72–97% |
+| Adds 10 junk sets per workout | 10–20% |
+| Recovery week, training as normal, ignores weak spot | 98–100%, so it is limited to once every 4 weeks (31–40% overall) |
 
-Over 26 simulated weeks of chasing the goal, total weekly sets stayed flat, so the
-game does not push volume up. The first version of the formula failed this check:
-junk volume beat smart training, which is why armour exists.
+Past You, who has no weak spot, loses to a normal week 63–74% of the time. Skip Van
+Winkle loses to almost anyone who comes back. Over 26 simulated weeks of chasing the
+goal without adding a single set, at least 65% of fights were still won, so goals do
+not run away from the lifter. An early version of the formula failed: junk volume beat
+smart training, which is why armour exists.
 
-Limits: this is made-up data. It covers muscle-goal bosses only, and not the
-rest bonus, cardio or the 50% floor. Testers' real weeks must confirm it.
+Known soft spot: a lifter who already does 16 or more back sets a week meets Count
+Benchula's goal without trying and wins about two thirds of the time. Raising the
+maximum goal to 20 helped only a little (67% to 40% of those fights) and asks for more
+volume, so it stays at 16 until testers' real weeks say otherwise.
+
+Limits: this is made-up data with no cardio, injuries or changing routines. Testers'
+real weeks must confirm it.
 
 ## Bosses
 

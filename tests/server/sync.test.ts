@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { lifters } from '../../server/db/schema'
 import { gameView } from '../../server/lib/fights'
-import { syncLifter } from '../../server/lib/sync'
+import { syncIfOld, syncLifter } from '../../server/lib/sync'
 import { runDue } from '../../server/lib/worker'
 import { DAY, HOUR, testWorld } from './setup'
 
@@ -319,5 +319,32 @@ describe('runDue', () => {
     await syncLifter(w.deps, id, start)
     expect((await w.rows()).lifters[0]!.syncDueAt).toEqual(w.clock.now())
     expect(await runDue(w.deps, w.clock.now())).toBe(1)
+  })
+})
+
+describe('syncIfOld', () => {
+  it('reads from Hevy at most every 2 minutes, unless something is due', async () => {
+    const w = await testWorld()
+    const { id, user } = await w.connectDemo()
+    const reads = async (what: () => Promise<unknown>) => { w.fake.requests.length = 0; await what(); return w.fake.requests.length }
+    const open = () => syncIfOld(w.deps, id, w.clock.now())
+    const both = await reads(() => Promise.all([open(), open()]))
+    expect(both).toBeGreaterThan(0)
+    expect(w.fake.requests.filter(r => r.includes('page=1&') && r.includes('/v1/workouts'))).toHaveLength(1)
+    w.clock.advance(119_000)
+    expect(await reads(open)).toBe(0)
+    await w.db.update(lifters).set({ syncDueAt: w.clock.now() }).where(eq(lifters.id, id))
+    expect(await reads(open)).toBeGreaterThan(0)
+    w.clock.advance(121_000)
+    expect(await reads(open)).toBeGreaterThan(0)
+    w.clock.advance(121_000)
+    w.fake.intercept = down
+    await open()
+    expect(await reads(open), 'waits after a failure').toBe(0)
+    w.fake.intercept = null
+    user.revoked = true
+    w.clock.advance(HOUR)
+    await open()
+    expect(await reads(open), 'access ended').toBe(0)
   })
 })

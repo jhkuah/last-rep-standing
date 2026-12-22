@@ -7,6 +7,15 @@ export default defineNuxtConfig({
   css: ['~/assets/main.css'],
   vite: { plugins: [tailwindcss()] },
   typescript: { strict: true },
+  routeRules: {
+    '/**': {
+      headers: {
+        'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+        // Nuxt puts its start-up data in inline scripts, and components set sizes in style attributes
+        'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self' https://hevy.com http://localhost:*; frame-ancestors 'none'",
+      },
+    },
+  },
   app: {
     head: {
       htmlAttrs: { lang: 'en' },

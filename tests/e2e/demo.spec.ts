@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './app'
 
 const health = (page: Page) => page.getByRole('meter', { name: 'Health' })
 const armour = (page: Page) => page.getByRole('meter', { name: 'Armour' })
@@ -6,7 +7,7 @@ const value = async (meter: ReturnType<typeof health>) => Number(await meter.get
 const push = (page: Page) => page.getByRole('button', { name: 'Log a push workout' })
 const legs = (page: Page) => page.getByRole('button', { name: 'Log a leg workout' })
 
-test('the demo fight can be played and won without an account', async ({ page }) => {
+test('the demo fight can be played and won without an account', async ({ page, app }) => {
   const hosts = new Set<string>()
   page.on('request', r => r.url().startsWith('http') && hosts.add(new URL(r.url()).host))
   const errors: string[] = []
@@ -40,7 +41,7 @@ test('the demo fight can be played and won without an account', async ({ page })
   expect(await picture()).not.toBe(before)
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-  expect([...hosts]).toEqual(['localhost:3123'])
+  expect([...hosts]).toEqual([new URL(app.url).host])
   expect(errors).toEqual([])
 })
 

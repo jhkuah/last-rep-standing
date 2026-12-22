@@ -90,8 +90,26 @@ export async function syncLifter(deps: Deps, lifterId: string, now: Date, ids: s
       return 'reconnect'
     }
     // Wait a little before the next try. Someone looking at an empty page waits less.
-    await setLifter({ syncFailedAt: now, syncDueAt: sql`${now.toISOString()}::timestamptz + case when ${lifters.syncedAt} is null then interval '1 minute' else interval '5 minutes' end` as never })
+    await setLifter({ syncFailedAt: now, syncDueAt: sql`${now.toISOString()}::timestamptz + case when ${lifters.syncedAt} is null then interval '10 seconds' else interval '5 minutes' end` as never })
     if (error instanceof HevyUnavailableError) return 'unavailable'
     throw error
   }
+}
+
+const running = new Map<string, Promise<unknown>>()
+const ENOUGH = 2 * MINUTE
+
+/** For someone opening the game: syncs unless that just happened, is happening, or is waiting for a retry. */
+export async function syncIfOld(deps: Deps, lifterId: string, now: Date): Promise<void> {
+  const [lifter] = await deps.db.select().from(lifters).where(eq(lifters.id, lifterId))
+  if (!lifter || lifter.reconnectSince) return
+  const { syncedAt, syncDueAt } = lifter
+  const fresh = syncedAt && now.getTime() - syncedAt.getTime() < ENOUGH
+  if (syncDueAt ? syncDueAt > now : fresh) return
+  let sync = running.get(lifterId)
+  if (!sync) {
+    sync = syncLifter(deps, lifterId, now).finally(() => running.delete(lifterId))
+    running.set(lifterId, sync)
+  }
+  await sync
 }

@@ -1,9 +1,11 @@
+import type { Figure } from '../art/look'
 import { bossName } from './bosses'
 import { addDays, daysBetween, localDay } from './calendar'
 import { lineFor, type Moment, shortName, showWeight, type Unit } from './lines'
+import type { FighterLook, LootPart } from './rewards'
 import { RULES } from './rules'
 import { scoreWeek } from './score'
-import type { BossId, Crit, FightSetup, GameWorkout, WeekScore } from './types'
+import type { BossId, Crit, FightSetup, GameWorkout, MuscleGroup, WeekScore } from './types'
 
 export interface FightView {
   setup: FightSetup; score: WeekScore; recovery: boolean; daysLeft: number; line: string; hint: string; canSwap: boolean
@@ -15,6 +17,16 @@ export interface FightView {
 export interface PastFight {
   weekStart: string; bossId: BossId; name: string; seed: number; won: boolean; replayed: boolean
   finisherTitle: string | null; finisher: Crit | null
+}
+export interface GameView {
+  status: 'loading' | 'ready' | 'reconnect'; username: string; unit: 'kg' | 'lb'; excluded: MuscleGroup[]
+  updatedAt: string | null; stale: boolean; fight: FightView | null; replay: PastFight[]; trophies: PastFight[]
+  /** The last finished week, won or not. */
+  lastFight: PastFight | null
+  fighter: {
+    figure: Figure; look: FighterLook; wins: number; title: string; next: { title: string; wins: number } | null
+    loot: (LootPart & { worn: boolean })[]
+  }
 }
 export interface ViewOptions { recovery: boolean; now: Date; unit: Unit; swapped: boolean; wonAt: Date | null; recoveryFrom: string | null }
 

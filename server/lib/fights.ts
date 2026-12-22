@@ -1,5 +1,4 @@
 import { and, eq, isNull, or } from 'drizzle-orm'
-import type { Figure } from '../../shared/art/look'
 import { type BossContext, bossName, canSwap, createFight, hashSeed } from '../../shared/game/bosses'
 import { addDays, localDay, weekEndsAt, weekStartOf } from '../../shared/game/calendar'
 import { readWorkout } from '../../shared/game/read-hevy'
@@ -7,23 +6,13 @@ import { dress, fighterFigure, type FighterLook, type LootPart, pickLoot, starti
 import { RULES } from '../../shared/game/rules'
 import { scoreWeek } from '../../shared/game/score'
 import type { BossId, GameWorkout, MuscleGroup, TemplateInfo } from '../../shared/game/types'
-import { type FightView, type PastFight, toFightView, toPastFight } from '../../shared/game/view'
+import { type GameView, type PastFight, toFightView, toPastFight } from '../../shared/game/view'
 import type { Db, Queries } from '../db/client'
 import { fights, lifters, loot, templates, workouts } from '../db/schema'
 import type { Config } from './config'
 import { type HevyClient, LifterGoneError } from './hevy'
 
 export interface Deps { db: Db; hevy: HevyClient; config: Config }
-export interface GameView {
-  status: 'loading' | 'ready' | 'reconnect'; username: string; unit: 'kg' | 'lb'; excluded: MuscleGroup[]
-  updatedAt: string | null; stale: boolean; fight: FightView | null; replay: PastFight[]; trophies: PastFight[]
-  /** The last finished week, won or not. */
-  lastFight: PastFight | null
-  fighter: {
-    figure: Figure; look: FighterLook; wins: number; title: string; next: { title: string; wins: number } | null
-    loot: (LootPart & { worn: boolean })[]
-  }
-}
 type Lifter = typeof lifters.$inferSelect
 type Fight = typeof fights.$inferSelect
 

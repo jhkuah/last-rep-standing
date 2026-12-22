@@ -5,11 +5,9 @@ import { fights, lifters, loot, templates, workouts } from '../../server/db/sche
 import { type Config, readConfig } from '../../server/lib/config'
 import { createHevy, sealTokens } from '../../server/lib/hevy'
 import { demoSession, demoWorkouts } from '../../shared/game/demo'
-import type { HevyTemplate, HevyWorkout } from '../../shared/game/read-hevy'
-import type { GameWorkout } from '../../shared/game/types'
+import type { HevyWorkout } from '../../shared/game/read-hevy'
 import { FakeHevy } from '../fake-hevy'
-
-let made = 0
+import { demoTemplates, toHevy } from '../hevy-data'
 
 /** A clock tests can move. Waiting moves it too. */
 export function fakeClock(start: string) {
@@ -44,6 +42,7 @@ export const testConfig = (fake: FakeHevy, over: Record<string, string | undefin
   TOKEN_KEY: randomBytes(32).toString('base64'), PUBLIC_URL: 'http://localhost:3000', PUBLIC_CONTACT: 'hello@example.com', ...over,
 })
 
+let saved = 0
 export async function testWorld(start = '2026-12-23T12:00:00Z') {
   const clock = fakeClock(start)
   const fake = new FakeHevy(clock.now)
@@ -69,7 +68,7 @@ export async function testWorld(start = '2026-12-23T12:00:00Z') {
   }
   /** Saves a workout in the fake Hevy, now unless told otherwise. */
   const save = (user: { workouts: HevyWorkout[] }, kind: 'legs' | 'push', at = clock.now()) => {
-    const workout = toHevy({ ...demoSession(kind, at), id: `${kind}-${at.toISOString()}-${++made}` })
+    const workout = toHevy({ ...demoSession(kind, at), id: `${kind}-${at.toISOString()}-${++saved}` })
     workout.created_at = workout.updated_at = clock.now().toISOString()
     user.workouts.push(workout)
     return workout
@@ -84,17 +83,4 @@ export async function testWorld(start = '2026-12-23T12:00:00Z') {
 export const HOUR = 3_600_000
 export const DAY = 24 * HOUR
 
-const GROUP_NAMES: Record<string, string> = { legs: 'quadriceps', back: 'lats', chest: 'chest', shoulders: 'shoulders', arms: 'biceps', core: 'abdominals' }
-/** A game workout as Hevy would send it. */
-export const toHevy = (w: GameWorkout): HevyWorkout => hevyWorkout(w.startedAt, {
-  id: w.id, title: w.title, description: 'private words', exercises: w.exercises.map((e, index) => ({
-    index, title: e.title, notes: 'private words', exercise_template_id: e.templateId, superset_id: null,
-    sets: e.sets.map((s, i) => ({ index: i, type: 'normal', weight_kg: s.kg, reps: s.reps, duration_seconds: s.seconds, distance_meters: null, rpe: null, custom_metric: null })),
-  })),
-})
-export const demoTemplates: HevyTemplate[] = [...new Map(demoWorkouts(new Date('2026-12-23T12:00:00Z')).flatMap(w => w.exercises).map(e => [e.templateId, e])).values()]
-  .map(e => ({ id: e.templateId, title: e.title, type: 'weight_reps', primary_muscle_group: GROUP_NAMES[e.group]!, secondary_muscle_groups: [], is_custom: false }))
-
-export const hevyWorkout = (start_time: string, over: Partial<HevyWorkout> = {}): HevyWorkout => ({
-  id: `w${++made}`, title: 'Workout', description: '', routine_id: null, start_time, end_time: start_time, created_at: start_time, updated_at: start_time, exercises: [], ...over,
-})
+export { hevyWorkout, toHevy } from '../hevy-data'

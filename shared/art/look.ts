@@ -95,10 +95,14 @@ export function rollColours(seed: number, bossId: BossId | null, chosen?: Pick<C
 }
 
 /** The same boss and seed always give the same figure. */
-export function buildBoss(bossId: BossId, seed: number): Figure {
+export const buildBoss = (bossId: BossId, seed: number) => roll(seed, bossId)
+/** A random gym guy. He wears nothing that belongs to a boss. */
+export const buildBuddy = (seed: number) => roll(seed, null)
+
+function roll(seed: number, bossId: BossId | null): Figure {
   const random = randomFrom(seed)
   const parts = Object.fromEntries(SLOTS.map((slot) => {
-    const options = WARDROBE[bossId][slot] ?? Object.keys(PARTS[slot]).filter(part => !EXCLUSIVE[slot]?.includes(part))
+    const options = (bossId && WARDROBE[bossId][slot]) ?? Object.keys(PARTS[slot]).filter(part => !EXCLUSIVE[slot]?.includes(part))
     return [slot, options[Math.floor(random() * options.length)]!]
   })) as Record<Slot, string>
   return { parts, colours: rollColours(seed, bossId), gear: {} }

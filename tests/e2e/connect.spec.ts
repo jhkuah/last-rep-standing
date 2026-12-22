@@ -121,7 +121,8 @@ test('requests with nonsense are refused, and without signing in too', async ({ 
   const headers = { origin: app.url }
   const bad: ['patch' | 'post', string, unknown][] = [
     ['patch', '/api/settings', { unit: 'stone' }], ['patch', '/api/settings', { excluded: ['feet'] }], ['patch', '/api/settings', { excluded: 'legs' }], ['patch', '/api/settings', null],
-    ['post', '/api/fight/recovery', { on: 'yes' }], ['patch', '/api/fighter', { look: { skin: 'red' } }], ['patch', '/api/fighter', { weekStart: "'; drop", worn: true }], ['patch', '/api/fighter', {}],
+    ['post', '/api/fight/recovery', { on: 'yes' }], ['patch', '/api/fighter', { look: { skin: 'red' } }], ['patch', '/api/fighter', { weekStart: "'; drop", worn: true }],
+    ['patch', '/api/fighter', { weekStart: '2026-12-21', buddy: 1.5, worn: true }], ['patch', '/api/fighter', { weekStart: '2026-12-21', buddy: '1', worn: true }], ['patch', '/api/fighter', {}],
   ]
   for (const [method, path, data] of bad) expect((await page.request[method](path, { headers, data })).status(), `${path} ${JSON.stringify(data)}`).toBe(400)
   const stranger = await playwright.request.newContext({ baseURL: app.url, extraHTTPHeaders: headers })

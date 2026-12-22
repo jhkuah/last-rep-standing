@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, date, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { Colours } from '../../shared/art/look'
 import type { GearSlot } from '../../shared/art/parts'
 import type { StoredWorkout } from '../../shared/game/read-hevy'
@@ -63,6 +63,8 @@ export const fights = pgTable('fights', {
 export const loot = pgTable('loot', {
   lifterId: lifter().notNull(),
   weekStart: date({ mode: 'string' }).notNull(),
+  /** The number of the gym buddy who left it, or 0 for the boss himself. */
+  buddy: integer().notNull().default(0),
   bossId: text().$type<BossId>().notNull(),
   slot: text().$type<GearSlot>().notNull(),
   part: text().notNull(),
@@ -70,7 +72,7 @@ export const loot = pgTable('loot', {
   colours: jsonb().$type<Colours>().notNull(),
   worn: boolean().notNull().default(false),
 }, t => [
-  primaryKey({ columns: [t.lifterId, t.weekStart] }),
+  primaryKey({ columns: [t.lifterId, t.weekStart, t.buddy] }),
   // at most one part worn in each place
   uniqueIndex('loot_worn').on(t.lifterId, t.slot).where(sql`worn`),
 ])

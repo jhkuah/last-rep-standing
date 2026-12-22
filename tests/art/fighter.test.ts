@@ -7,7 +7,7 @@ import type { BossId } from '../../shared/game/types'
 
 const look = startingLook(4243)
 const loot = (slot: LootPart['slot'], part: string, bossId: BossId = 'benchula', seed = 9): LootPart =>
-  ({ weekStart: '2026-12-21', bossId, slot, part, print: slot === 'top' ? 'gym' : null, colours: rollColours(seed, bossId) })
+  ({ weekStart: '2026-12-21', bossId, buddy: 0, slot, part, print: slot === 'top' ? 'gym' : null, colours: rollColours(seed, bossId) })
 const ALL_GEAR = GEAR_SLOTS.flatMap(slot => Object.keys(PARTS[slot]).filter(p => p !== 'none' && p !== 'fur').map(part => loot(slot, part)))
 
 describe('starting fighter', () => {

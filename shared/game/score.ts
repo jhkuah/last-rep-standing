@@ -144,8 +144,9 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
   const days: DayScore[] = []
   for (let day = weekStart; day <= lastDay && day <= today; day = addDays(day, 1)) {
     const list = week.filter(w => w.day === day).map(({ workout: w }) => ({ id: w.id, title: w.title, full: byWorkout.get(w.id)!, crits: crits.get(w.id)! }))
+    const full = list.reduce((sum, w) => sum + w.full, 0)
     days.push({
-      day, rest: !trainingDays.has(day), damage: shown(list.reduce((sum, w) => sum + w.full, 0)),
+      day, rest: !trainingDays.has(day), damage: shown(full), full,
       workouts: list.map(({ full, ...w }) => ({ ...w, damage: shown(full) })), sets: sets.get(day) ?? { weak: 0, other: 0 },
     })
   }
@@ -157,7 +158,7 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
     finisherId = week.find((_, i) => resultFor(upTo(i + 1)).damage >= health)?.workout.id ?? null
   }
   return {
-    days, fullDamage: total, damage, health, healthLeft: Math.max(0, health - damage),
+    days, over: today > lastDay, fullDamage: total, damage, health, healthLeft: Math.max(0, health - damage),
     goal: goal && { need: goal.need, have, broken }, won, finisherId,
   }
 }

@@ -75,7 +75,7 @@ export async function testWorld(start = '2026-12-23T12:00:00Z') {
   }
   const rows = async () => ({
     lifters: await db.select().from(lifters), workouts: await db.select().from(workouts).orderBy(workouts.hevyId),
-    fights: await db.select().from(fights).orderBy(fights.weekStart), loot: await db.select().from(loot).orderBy(loot.weekStart), templates: await db.select().from(templates).orderBy(templates.id),
+    fights: await db.select().from(fights).orderBy(fights.weekStart), loot: await db.select().from(loot).orderBy(loot.weekStart, loot.buddy), templates: await db.select().from(templates).orderBy(templates.id),
   })
   return { clock, fake, db, config, hevy, deps, connect, connectDemo, save, rows }
 }

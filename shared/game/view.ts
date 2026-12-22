@@ -1,5 +1,6 @@
 import type { Figure } from '../art/look'
 import { bossName } from './bosses'
+import type { BuddiesView } from './buddies'
 import { addDays, daysBetween, localDay } from './calendar'
 import { lineFor, type Moment, shortName, showWeight, type Unit } from './lines'
 import type { FighterLook, LootPart } from './rewards'
@@ -21,11 +22,14 @@ export interface PastFight {
 export interface GameView {
   status: 'loading' | 'ready' | 'reconnect'; username: string; unit: 'kg' | 'lb'; excluded: MuscleGroup[]
   updatedAt: string | null; stale: boolean; fight: FightView | null; replay: PastFight[]; trophies: PastFight[]
+  /** The boss's gym buddies this week. */
+  buddies: BuddiesView | null
   /** The last finished week, won or not. */
   lastFight: PastFight | null
   fighter: {
     figure: Figure; look: FighterLook; wins: number; title: string; next: { title: string; wins: number } | null
-    loot: (LootPart & { worn: boolean })[]
+    /** `from` is the buddy who left it, or null for a boss. */
+    loot: (LootPart & { worn: boolean; from: string | null })[]
   }
 }
 export interface ViewOptions { recovery: boolean; now: Date; unit: Unit; swapped: boolean; wonAt: Date | null; recoveryFrom: string | null }

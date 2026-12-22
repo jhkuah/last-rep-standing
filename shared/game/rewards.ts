@@ -1,8 +1,10 @@
-import { buildBoss, type Colours, distance, EXCLUSIVE, type Figure, HAIR_TONES, randomFrom, rollColours, SKIN_TONES } from '../art/look'
+import { buildBoss, buildBuddy, type Colours, distance, EXCLUSIVE, type Figure, HAIR_TONES, randomFrom, rollColours, SKIN_TONES } from '../art/look'
 import { GEAR_SLOTS, type GearSlot, HELD, PARTS } from '../art/parts'
+import type { Buddy } from './buddies'
 import type { BossId, FightSetup } from './types'
 
-export interface LootPart { weekStart: string; bossId: BossId; slot: GearSlot; part: string; print: string | null; colours: Colours }
+/** `buddy` is the number of the gym buddy who left it, or 0 for the boss himself. */
+export interface LootPart { weekStart: string; bossId: BossId; buddy: number; slot: GearSlot; part: string; print: string | null; colours: Colours }
 export interface FighterLook { build: string; head: string; hair: string; beard: string; skin: string; hairColour: string; outfitSeed: number }
 
 /** The part each boss is known for, given for the first win against him. */
@@ -14,10 +16,17 @@ const isGear = (slot: GearSlot, part: string) => part !== 'none' && part !== 'fu
 
 /** The part a win gives. The week's boss and what is already owned decide it, so asking again changes nothing. */
 export function pickLoot(setup: FightSetup, owned: LootPart[]): LootPart {
-  const { bossId, seed, weekStart } = setup
-  const { parts, colours } = buildBoss(bossId, seed)
-  const give = (slot: GearSlot): LootPart => ({ weekStart, bossId, slot, part: parts[slot], print: slot === 'top' ? parts.print : null, colours })
-  if (!owned.some(o => o.bossId === bossId)) return give(KNOWN_FOR[bossId])
+  const { bossId, seed } = setup
+  const first = !owned.some(o => o.bossId === bossId && !o.buddy)
+  return takeFrom(buildBoss(bossId, seed), setup, 0, seed, owned, first ? KNOWN_FOR[bossId] : undefined)
+}
+
+/** The part a beaten buddy leaves. */
+export const pickBuddyLoot = (setup: FightSetup, { number, seed }: Buddy, owned: LootPart[]) => takeFrom(buildBuddy(seed), setup, number, seed, owned)
+
+function takeFrom({ parts, colours }: Figure, { weekStart, bossId }: FightSetup, buddy: number, seed: number, owned: LootPart[], known?: GearSlot): LootPart {
+  const give = (slot: GearSlot): LootPart => ({ weekStart, bossId, buddy, slot, part: parts[slot], print: slot === 'top' ? parts.print : null, colours })
+  if (known) return give(known)
   const worn = GEAR_SLOTS.filter(slot => isGear(slot, parts[slot]))
   const unseen = worn.filter(slot => !owned.some(o => o.slot === slot && o.part === parts[slot]))
   const from = unseen.length ? unseen : worn

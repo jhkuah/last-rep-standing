@@ -29,6 +29,9 @@ async function world(start?: string) {
   return { ...w, ...lifter, sync, view, fight, goTo, win }
 }
 
+/** What the boss of this week left. The parts his gym buddies leave have a number. */
+const bossParts = async (w: Pick<Awaited<ReturnType<typeof testWorld>>, 'rows'>) => (await w.rows()).loot.filter(l => l.weekStart === THIS_WEEK && !l.buddy)
+
 describe('winning', () => {
   it('gives one part, even with ten syncs at the same moment', async () => {
     const w = await world()
@@ -36,7 +39,7 @@ describe('winning', () => {
     w.save(w.user, 'push', new Date('2026-12-22T18:00:00Z'))
     w.save(w.user, 'push', new Date('2026-12-23T11:00:00Z'))
     await Promise.all(Array.from({ length: 10 }, w.sync))
-    const won = (await w.rows()).loot.filter(l => l.weekStart === THIS_WEEK)
+    const won = await bossParts(w)
     expect(won).toHaveLength(1)
     expect(won[0]).toMatchObject({ bossId: 'dodger', slot: 'bottoms', part: 'split', worn: false })
     const view = await w.view()
@@ -48,7 +51,7 @@ describe('winning', () => {
     const w = await world()
     w.save(w.user, 'push')
     await w.sync()
-    expect((await w.rows()).loot.filter(l => l.weekStart === THIS_WEEK)).toEqual([])
+    expect(await bossParts(w)).toEqual([])
     expect((await w.view()).fighter.wins).toBe(0)
   })
   it('lasts when the winning workout is deleted, and so does the part', async () => {
@@ -72,7 +75,7 @@ describe('winning', () => {
     expect((await w.fight()).wonAt).toBeNull()
     expect(await setRecovery(w.deps, w.id, true, w.clock.now())).toBe(true)
     expect((await w.fight()).wonAt).toEqual(w.clock.now())
-    expect((await w.rows()).loot.filter(l => l.weekStart === THIS_WEEK)).toHaveLength(1)
+    expect(await bossParts(w)).toHaveLength(1)
   })
 })
 
@@ -94,7 +97,7 @@ describe('late workouts', () => {
     const w = await late(47)
     expect((await w.view()).lastFight).toMatchObject({ weekStart: THIS_WEEK, won: true, finisherTitle: 'Leg day' })
     expect((await w.fight()).closedAt).toBeNull()
-    expect((await w.rows()).loot.map(l => l.weekStart)).toContain(THIS_WEEK)
+    expect(await bossParts(w)).toHaveLength(1)
     w.clock.advance(2 * HOUR)
     await w.sync()
     expect((await w.fight()).closedAt).toEqual(w.clock.now())
@@ -104,7 +107,7 @@ describe('late workouts', () => {
     const w = await late(49)
     expect((await w.view()).lastFight!.won).toBe(false)
     expect((await w.fight()).closedAt).toEqual(w.clock.now())
-    expect((await w.rows()).loot.map(l => l.weekStart)).not.toContain(THIS_WEEK)
+    expect(await bossParts(w)).toEqual([])
   })
   it('that were saved in time still count if we could not ask Hevy until later', async () => {
     const w = await world()
@@ -197,7 +200,7 @@ describe('swapBoss', () => {
     expect((await w.fight()).wonAt).toBeNull()
     expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(true)
     expect((await w.view()).fight!.won).toBe((await w.view()).fight!.score.won)
-    expect((await w.rows()).loot.filter(l => l.weekStart === THIS_WEEK)).toHaveLength((await w.fight()).wonAt ? 1 : 0)
+    expect(await bossParts(w)).toHaveLength((await w.fight()).wonAt ? 1 : 0)
   })
 })
 
@@ -281,14 +284,14 @@ describe('the fighter', () => {
     const w = await world()
     await w.win()
     const bare = (await w.view()).fighter
-    const [replay, mine] = bare.loot
+    const replay = bare.loot[0]
+    const mine = bare.loot.find(l => l.weekStart === THIS_WEEK && !l.buddy)
     expect(bare.loot.every(l => !l.worn)).toBe(true)
     expect(await wearLoot(w.deps, w.id, THIS_WEEK, true)).toBe(true)
     const dressed = (await w.view()).fighter
     expect(dressed.figure.parts.bottoms).toBe('split')
     expect(dressed.figure).not.toEqual(bare.figure)
-    expect(dressed.loot.filter(l => l.worn).map(l => l.weekStart)).toEqual([THIS_WEEK])
-    expect(mine!.weekStart).toBe(THIS_WEEK)
+    expect(dressed.loot.filter(l => l.worn)).toEqual([{ ...mine, worn: true }])
     // a second part for the same place replaces the first
     const { loot } = await import('../../server/db/schema')
     await w.db.update(loot).set({ slot: 'bottoms', part: 'joggers' }).where(eq(loot.weekStart, replay!.weekStart))
@@ -308,6 +311,98 @@ describe('the fighter', () => {
   it('looks the same every time before anything is chosen', async () => {
     const w = await world()
     expect((await w.view()).fighter).toEqual((await w.view()).fighter)
+  })
+})
+
+describe('gym buddies', () => {
+  const buddyParts = async (w: Awaited<ReturnType<typeof world>>) => (await w.rows()).loot.filter(l => l.buddy)
+
+  it('leave one part each next to the boss’s, even with ten syncs at the same moment', async () => {
+    const w = await world()
+    w.save(w.user, 'legs', new Date('2026-12-21T18:00:00Z'))
+    w.save(w.user, 'push', new Date('2026-12-22T18:00:00Z'))
+    w.save(w.user, 'push', new Date('2026-12-23T11:00:00Z'))
+    await Promise.all(Array.from({ length: 10 }, w.sync))
+    const parts = await buddyParts(w)
+    expect(parts.map(l => [l.weekStart, l.buddy, l.worn])).toEqual([1, 2, 3].map(n => [THIS_WEEK, n, false]))
+    expect(new Set(parts.map(l => `${l.slot} ${l.part}`)).size).toBe(3)
+    const { buddies, fighter } = await w.view()
+    expect(buddies!.beaten.map(b => b.day)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23'])
+    expect(fighter.loot.filter(l => l.buddy).map(l => l.from)).toEqual(buddies!.beaten.map(b => b.name))
+    expect(fighter.loot.find(l => l.weekStart === THIS_WEEK && !l.buddy)!.from).toBeNull()
+    // only bosses count for the title
+    expect(fighter.wins).toBe(1)
+  })
+  it('fall in weeks the boss does not', async () => {
+    const w = await world()
+    expect((await w.view()).buddies).toMatchObject({ beaten: [], latest: null, now: { number: 1 } })
+    w.save(w.user, 'push')
+    await w.sync()
+    expect(await buddyParts(w)).toHaveLength(1)
+    expect(await w.view()).toMatchObject({ fight: { won: false }, buddies: { latest: { number: 1 }, now: { number: 2 } }, fighter: { wins: 0 } })
+  })
+  it('never come to weeks from before someone connected', async () => {
+    const w = await world()
+    expect((await w.rows()).fights.filter(f => f.replayed).length).toBeGreaterThan(0)
+    expect(await buddyParts(w)).toEqual([])
+  })
+  it('keep coming after the boss fell', async () => {
+    const w = await world()
+    await w.win()
+    w.clock.advance(DAY)
+    w.save(w.user, 'push')
+    await w.sync()
+    expect((await buddyParts(w)).map(l => l.buddy)).toEqual([1, 2, 3, 4])
+  })
+  it('do not take a part back when the workout is deleted', async () => {
+    const w = await world()
+    const saved = await w.win()
+    const before = await buddyParts(w)
+    w.clock.advance(HOUR)
+    w.user.workouts = w.user.workouts.filter(x => !saved.some(s => s.id === x.id))
+    for (const s of saved) w.user.events.push({ at: w.clock.now().toISOString(), event: { type: 'deleted', id: s.id } })
+    await w.sync()
+    expect((await w.view()).buddies!.beaten).toEqual([])
+    expect(await buddyParts(w)).toEqual(before)
+  })
+  it.each([[47, 1], [49, 0]])('count a workout saved %i hours after the week as %i', async (hours, parts) => {
+    const w = await world()
+    w.goTo(WEEK_END + hours * HOUR)
+    w.save(w.user, 'legs', new Date('2026-12-27T18:00:00Z'))
+    await w.sync()
+    expect((await buddyParts(w)).filter(l => l.weekStart === THIS_WEEK)).toHaveLength(parts)
+  })
+  it('are half as strong in a Recovery week', async () => {
+    const w = await world()
+    const full = (await w.view()).buddies!.now!.health
+    await setRecovery(w.deps, w.id, true, w.clock.now())
+    expect((await w.view()).buddies!.now!.health).toBe(Math.round(full / 2))
+  })
+  it('stay the same men when the boss is swapped', async () => {
+    const w = await world()
+    w.save(w.user, 'push')
+    await w.sync()
+    const names = async () => { const { beaten, now } = (await w.view()).buddies!; return [...beaten, now!].map(b => b.name) }
+    const before = await names()
+    expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(true)
+    expect(await names()).toEqual(before)
+    expect(await buddyParts(w)).toHaveLength(1)
+  })
+  it('leave parts that can be worn one by one', async () => {
+    const w = await world()
+    await w.win()
+    const { loot } = await import('../../server/db/schema')
+    await w.db.update(loot).set({ slot: 'bottoms', part: 'joggers' }).where(eq(loot.buddy, 2))
+    const worn = async () => (await w.view()).fighter.loot.filter(l => l.worn).map(l => l.buddy)
+    expect(await wearLoot(w.deps, w.id, THIS_WEEK, true)).toBe(true)
+    expect(await worn()).toEqual([0])
+    // his joggers go where the boss's shorts were
+    expect(await wearLoot(w.deps, w.id, THIS_WEEK, true, 2)).toBe(true)
+    expect(await worn()).toEqual([2])
+    expect((await w.view()).fighter.figure.parts.bottoms).toBe('joggers')
+    expect(await wearLoot(w.deps, w.id, THIS_WEEK, false, 2)).toBe(true)
+    expect(await worn()).toEqual([])
+    expect(await wearLoot(w.deps, w.id, THIS_WEEK, true, 6)).toBe(false)
   })
 })
 

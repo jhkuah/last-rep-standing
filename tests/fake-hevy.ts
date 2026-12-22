@@ -19,7 +19,7 @@ export class FakeHevy {
   reused = 0
   accessMinutes = 60
   /** Answers instead of the normal behaviour when it returns something. */
-  intercept: ((url: URL) => Response | Promise<Response> | null) | null = null
+  intercept: ((url: URL) => Response | null | Promise<Response | null>) | null = null
   /** Rotates the token as usual, then loses the reply. */
   dropRefreshReply = false
   /** Who is signed in to Hevy on its consent page. */
@@ -129,7 +129,7 @@ export class FakeHevy {
     if (url.pathname === '/v1/workouts') return list('workouts', user.workouts.toSorted((a, b) => b.start_time.localeCompare(a.start_time)), 10)
     if (url.pathname === '/v1/workouts/events') return list('events', user.events.filter(e => e.at >= (url.searchParams.get('since') ?? '')).toReversed().map(e => e.event), 10)
     if (url.pathname === '/v1/exercise_templates') return list('exercise_templates', user.templates, 100)
-    const workout = user.workouts.find(w => url.pathname === `/v1/workouts/${w.id}`)
+    const workout = user.workouts.find(w => decodeURIComponent(url.pathname) === `/v1/workouts/${w.id}`)
     return workout ? json(workout) : json({ error: 'Not found' }, 404)
   }
 }

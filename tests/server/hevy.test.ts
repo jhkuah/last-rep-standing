@@ -2,9 +2,8 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { lifters } from '../../server/db/schema'
 import { createHevy, HevyUnavailableError, LifterGoneError, ReconnectError } from '../../server/lib/hevy'
-import { hevyWorkout, testConfig, testWorld } from './setup'
+import { hevyWorkout, HOUR, testConfig, testWorld } from './setup'
 
-const HOUR = 3_600_000
 const reply = (status: number, body: unknown = {}) => () => new Response(JSON.stringify(body), { status })
 const weeksBack = (n: number) => Array.from({ length: n }, (_, i) => hevyWorkout(new Date(Date.parse('2026-12-23T10:00:00Z') - i * 24 * HOUR).toISOString()))
 

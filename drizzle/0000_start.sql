@@ -25,6 +25,7 @@ CREATE TABLE "lifters" (
 	"connected_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"synced_at" timestamp with time zone,
 	"sync_due_at" timestamp with time zone,
+	"sync_failed_at" timestamp with time zone,
 	"reconnect_since" timestamp with time zone,
 	CONSTRAINT "lifters_hevy_user_id" UNIQUE("hevy_user_id")
 );

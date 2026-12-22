@@ -13,7 +13,7 @@ export interface HevyTemplate { id: string; title: string; type: string; primary
 
 /** The parts of a workout the game needs, and all we store. Notes, descriptions and routines are left out. */
 export interface StoredWorkout {
-  id: string; title: string; start_time: string; updated_at: string
+  id: string; title: string; start_time: string; created_at: string; updated_at: string
   exercises: { title: string; exercise_template_id: string; sets: Pick<HevySet, 'type' | 'weight_kg' | 'reps' | 'distance_meters' | 'duration_seconds'>[] }[]
 }
 
@@ -58,3 +58,11 @@ export function readWorkout(w: StoredWorkout, templates: Map<string, TemplateInf
   })
   return { id: w.id, title: w.title, startedAt: w.start_time, exercises }
 }
+
+export const toStored = ({ id, title, start_time, created_at, updated_at, exercises }: HevyWorkout): StoredWorkout => ({
+  id, title, start_time, created_at, updated_at,
+  exercises: exercises.map(e => ({
+    title: e.title, exercise_template_id: e.exercise_template_id,
+    sets: e.sets.map(({ type, weight_kg, reps, distance_meters, duration_seconds }) => ({ type, weight_kg, reps, distance_meters, duration_seconds })),
+  })),
+})

@@ -25,6 +25,8 @@ export const lifters = pgTable('lifters', {
   syncedAt: time(),
   /** Set when there is something new to read from Hevy. */
   syncDueAt: time(),
+  /** Set while the last try to read from Hevy failed. */
+  syncFailedAt: time(),
   /** Set when Hevy stops accepting our tokens. Everything is deleted 7 days later. */
   reconnectSince: time(),
 }, t => [index().on(t.syncDueAt)])

@@ -1,5 +1,5 @@
 {
-  "id": "dee07817-1ce7-4db3-974c-e104c342c705",
+  "id": "6aa9a584-8ca1-447f-830f-3a6b8cdb0420",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -178,6 +178,12 @@
         },
         "sync_due_at": {
           "name": "sync_due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_failed_at": {
+          "name": "sync_failed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

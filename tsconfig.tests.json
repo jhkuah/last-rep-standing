@@ -1,6 +1,6 @@
 {
   "extends": "./.nuxt/tsconfig.server.json",
-  "compilerOptions": { "tsBuildInfoFile": "./.nuxt/cache/typecheck/tsconfig.tests.tsbuildinfo" },
+  "compilerOptions": { "lib": ["esnext", "dom", "dom.iterable"], "tsBuildInfoFile": "./.nuxt/cache/typecheck/tsconfig.tests.tsbuildinfo" },
   "include": ["./.nuxt/types/nitro.d.ts", "./tests/**/*", "./shared/**/*", "./server/**/*", "./vitest.config.ts", "./playwright.config.ts"],
   "exclude": ["./node_modules"]
 }

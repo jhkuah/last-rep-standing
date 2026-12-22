@@ -1,0 +1,112 @@
+import { bossName } from './bosses'
+import { addDays, daysBetween, localDay } from './calendar'
+import { lineFor, type Moment, shortName, showWeight, type Unit } from './lines'
+import { RULES } from './rules'
+import { scoreWeek } from './score'
+import type { BossId, Crit, FightSetup, GameWorkout, WeekScore } from './types'
+
+export interface FightView {
+  setup: FightSetup; score: WeekScore; recovery: boolean; daysLeft: number; line: string; hint: string; canSwap: boolean
+  /** True once the fight was won, even if the winning workout is deleted later. Screens use this, not `score.won`. */
+  won: boolean
+  /** The Monday Recovery week can be used again. Null when it can be used now. */
+  recoveryFrom: string | null
+}
+export interface PastFight {
+  weekStart: string; bossId: BossId; name: string; seed: number; won: boolean; replayed: boolean
+  finisherTitle: string | null; finisher: Crit | null
+}
+export interface ViewOptions { recovery: boolean; now: Date; unit: Unit; swapped: boolean; wonAt: Date | null; recoveryFrom: string | null }
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** What the armour bar counts. */
+export function goalLabel({ weak, goal }: FightSetup) {
+  if (goal?.type === 'workouts' || !weak) return 'workouts'
+  if (weak.type === 'group') return `${weak.group === 'legs' ? 'leg' : weak.group} sets`
+  return `${goal?.type === 'lighterSets' ? 'lighter sets' : 'sets'} of ${shortName(weak.title)}`
+}
+
+/** "Bench Press 80 kg × 9" */
+export function critText({ title, kg, reps, seconds }: Crit, unit: Unit) {
+  const amount = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : reps
+  const weight = kg ? `${showWeight(kg, unit)} × ` : ''
+  return `${shortName(title)} ${weight}${amount}${!kg && !seconds ? (reps === 1 ? ' rep' : ' reps') : ''}`
+}
+
+const GETS_AWAY = 'He will probably get away this week. That costs you nothing.'
+
+function weakSets(setup: FightSetup, n: number, unit: Unit) {
+  const { weak, goal } = setup
+  if (weak?.type === 'group') return count(n, `${weak.group === 'legs' ? 'leg' : weak.group} set`)
+  const name = `${count(n, 'set')} of ${shortName(weak?.title ?? '')}`
+  return goal?.type === 'lighterSets' ? `${name} under ${showWeight(goal.belowKg, unit)}, ${goal.minReps} reps or more` : name
+}
+
+/** Sets still needed, or null if the days left cannot give them. Critical hits and rest bonuses would only make it less. */
+function setsNeeded(setup: FightSetup, score: WeekScore, daysLeft: number) {
+  const { setLimit: limit, weak } = setup
+  const left = score.goal && !score.goal.broken ? score.goal.need - score.goal.have : 0
+  const today = score.days.at(-1)?.sets ?? { weak: 0, other: 0 }
+
+  if (daysLeft === 1) {
+    const worth = (w: number, other: number) => w * RULES.weakSet + Math.min(limit - w, other) * RULES.set
+    const before = score.fullDamage - worth(today.weak, today.other)
+    for (let w = left; w <= (weak ? limit - today.weak : 0); w++) for (let other = 0; other <= limit; other++) {
+      if (before + worth(today.weak + w, today.other + other) >= score.health) return { weak: w, other, oneWorkout: true }
+    }
+    return null
+  }
+
+  const room = (daysLeft - 1) * limit + Math.max(0, limit - today.weak - today.other)
+  let w = left
+  let other = Math.max(0, Math.ceil((score.health - score.fullDamage - left * RULES.weakSet) / RULES.set))
+  const tooMany = w + other - room
+  if (tooMany > 0) {
+    // one weak-spot set does the work of two others
+    if (!weak || tooMany * 2 > other) return null
+    w += tooMany
+    other -= tooMany * 2
+  }
+  return { weak: w, other, oneWorkout: w + other <= limit }
+}
+
+function hintFor(setup: FightSetup, score: WeekScore, daysLeft: number, unit: Unit) {
+  const trainedToday = score.days.at(-1)?.rest === false
+  if (score.goal && !score.goal.broken && setup.goal?.type === 'workouts') {
+    const sets = Math.max(0, Math.ceil((score.health - score.fullDamage) / RULES.set))
+    const workouts = Math.max(score.goal.need - score.goal.have, Math.ceil(sets / setup.setLimit))
+    if (workouts > daysLeft - (trainedToday ? 1 : 0)) return GETS_AWAY
+    const amount = sets <= workouts ? '' : workouts === 1 ? ` with ${sets} sets` : ` with ${sets} sets between them`
+    return `To win: ${count(workouts, 'more workout')}${amount}.`
+  }
+  const need = setsNeeded(setup, score, daysLeft)
+  if (!need) return GETS_AWAY
+  const parts = need.weak
+    ? [weakSets(setup, need.weak, unit), ...(need.other ? [count(need.other, 'other set')] : [])]
+    : [count(need.other, 'more set')]
+  return `To win: ${parts.join(' and ')}.${need.oneWorkout ? ' One workout can do it.' : ''}`
+}
+
+/** Everything the fight screen shows. `workouts` must include the 28 days before the fight. */
+export function toFightView(setup: FightSetup, workouts: GameWorkout[], { recovery, now, unit, swapped, wonAt, recoveryFrom }: ViewOptions): FightView {
+  const score = scoreWeek(setup, workouts, { recovery, now })
+  const today = localDay(now.toISOString(), setup.timeZone)
+  const daysLeft = Math.min(7, Math.max(0, daysBetween(today, addDays(setup.weekStart, 7))))
+  const won = wonAt !== null || score.won
+  const logged = score.days.reduce((n, d) => n + d.workouts.length, 0)
+  const moment: Moment = won ? 'defeated' : !daysLeft ? 'escaped' : score.goal?.broken ? 'armourBroken' : score.damage ? 'hit' : 'ready'
+  return {
+    setup, score, recovery, daysLeft, won, recoveryFrom,
+    line: lineFor(setup, moment, moment === 'ready' ? score.days.length : logged, unit),
+    hint: won ? 'Beaten. A new boss comes on Monday.' : daysLeft ? hintFor(setup, score, daysLeft, unit) : 'He got away. That costs you nothing.',
+    canSwap: !swapped && !won && daysLeft > 0 && setup.bossId !== 'past' && setup.bossId !== 'gymtimidator',
+  }
+}
+
+export function toPastFight(setup: FightSetup, score: WeekScore, { won, replayed }: { won: boolean; replayed: boolean }): PastFight {
+  const last = won ? score.days.flatMap(d => d.workouts).find(w => w.id === score.finisherId) : undefined
+  return {
+    weekStart: setup.weekStart, bossId: setup.bossId, name: bossName(setup), seed: setup.seed, won, replayed,
+    finisherTitle: last?.title ?? null, finisher: last?.crits[0] ?? null,
+  }
+}

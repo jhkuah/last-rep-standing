@@ -2,7 +2,8 @@
 import type { Figure } from '#shared/art/look'
 import { type Pose, renderFigure, SIZE } from '#shared/art/render'
 
-const { figure, pose = 'ready', size = 192, label } = defineProps<{ figure: Figure; pose?: Pose; size?: number; label: string }>()
+/** Without `size` the parent decides the width. Multiples of 64 keep the pixels even. */
+const { figure, pose = 'ready', size, label } = defineProps<{ figure: Figure; pose?: Pose; size?: number; label: string }>()
 
 const canvas = useTemplateRef('canvas')
 const frame = ref<0 | 1>(0)
@@ -27,7 +28,7 @@ onBeforeUnmount(() => clearInterval(bobbing))
 <template>
   <canvas
     ref="canvas" role="img" :aria-label="label" :width="SIZE" :height="SIZE" class="figure" :class="`figure-${pose}`"
-    :style="{ width: `${size}px`, height: `${size}px` }"
+    :style="size ? { width: `${size}px` } : undefined"
   />
 </template>
 

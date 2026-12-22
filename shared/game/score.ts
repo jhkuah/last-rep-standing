@@ -7,7 +7,7 @@ const TOLERANCE = 1e-6
 const HIGHEST_CRIT_REPS = 12
 
 export interface DatedWorkout { workout: GameWorkout; day: string }
-interface Tally { byWorkout: Map<string, number>; crits: Map<string, Crit[]>; trainingDays: Set<string>; have: number; total: number }
+interface Tally { byWorkout: Map<string, number>; crits: Map<string, Crit[]>; trainingDays: Set<string>; sets: Map<string, DayScore['sets']>; have: number; total: number }
 
 export const estimatedMax = (kg: number, reps: number) => kg * (1 + reps / 30)
 
@@ -65,7 +65,7 @@ const meetsGoal = (set: GameSet, goal: Goal) =>
 function tally(weekStart: string, weak: WeakSpot, goal: Goal, workouts: GameWorkout[], setLimit: number, timeZone: string, floor: number): Tally {
   const recent = workoutsBetween(workouts, addDays(weekStart, -RULES.bestWindowDays), addDays(weekStart, 6), timeZone)
   const week = recent.filter(w => w.day >= weekStart)
-  const result: Tally = { byWorkout: new Map(), crits: new Map(), trainingDays: new Set(), have: 0, total: 0 }
+  const result: Tally = { byWorkout: new Map(), crits: new Map(), trainingDays: new Set(), sets: new Map(), have: 0, total: 0 }
   const allDays = new Set(recent.filter(w => w.workout.exercises.some(e => e.sets.length)).map(w => w.day))
   const critsLeft = new Map<string, number>()
   const countable = new Map<string, { id: string; weak: boolean; goal: boolean }[]>()
@@ -106,9 +106,11 @@ function tally(weekStart: string, weak: WeakSpot, goal: Goal, workouts: GameWork
     result.crits.set(workout.id, crits)
   }
 
-  for (const sets of countable.values()) {
+  for (const [day, sets] of countable) {
     const counted = [...sets.filter(s => s.weak), ...sets.filter(s => !s.weak)].slice(0, setLimit)
     for (const s of counted) result.byWorkout.set(s.id, result.byWorkout.get(s.id)! + (s.weak ? RULES.weakSet : RULES.set))
+    const weakSets = counted.filter(s => s.weak).length
+    result.sets.set(day, { weak: weakSets, other: counted.length - weakSets })
     result.have += counted.filter(s => s.goal).length
   }
   if (goal?.type === 'workouts') result.have = result.trainingDays.size
@@ -136,7 +138,7 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
     const shown = (full: number) => (broken ? full : Math.floor(full / 2))
     return { ...t, broken, shown, damage: shown(t.total) }
   }
-  const { byWorkout, crits, trainingDays, have, total, broken, shown, damage } = resultFor(started)
+  const { byWorkout, crits, trainingDays, sets, have, total, broken, shown, damage } = resultFor(started)
   const won = damage >= health
 
   const days: DayScore[] = []
@@ -144,7 +146,7 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
     const list = week.filter(w => w.day === day).map(({ workout: w }) => ({ id: w.id, title: w.title, full: byWorkout.get(w.id)!, crits: crits.get(w.id)! }))
     days.push({
       day, rest: !trainingDays.has(day), damage: shown(list.reduce((sum, w) => sum + w.full, 0)),
-      workouts: list.map(({ full, ...w }) => ({ ...w, damage: shown(full) })),
+      workouts: list.map(({ full, ...w }) => ({ ...w, damage: shown(full) })), sets: sets.get(day) ?? { weak: 0, other: 0 },
     })
   }
 

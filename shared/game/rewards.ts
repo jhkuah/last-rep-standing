@@ -77,3 +77,13 @@ export function titleFor(wins: number): { title: string; next: { title: string; 
   const next = TITLES[at + 1]
   return { title: TITLES[at]![1], next: next ? { title: next[1], wins: next[0] } : null }
 }
+
+const PART_NAMES: Record<GearSlot, Record<string, string>> = {
+  hat: { headband: 'headband', cap: 'cap', backcap: 'backwards cap', beanie: 'beanie', phones: 'headphones', nightcap: 'nightcap', platypus: 'platypus hat' },
+  top: { stringer: 'stringer vest', tank: 'tank top', cutoff: 'cut-off shirt', tee: 't-shirt', hoodie: 'hoodie', longsleeve: 'long-sleeved shirt' },
+  bottoms: { shorts: 'shorts', long: 'long shorts', split: 'tiny shorts', joggers: 'joggers', tights: 'shorts over tights', pyjama: 'pyjama bottoms', wisp: 'ghost tail' },
+  shoes: { runners: 'trainers', flats: 'lifting flats', hightops: 'high tops', slides: 'slides', furboots: 'fur boots' },
+  arms: { bells: 'dumbbells', shaker: 'shaker', phone: 'phone', bar: 'loaded barbell' },
+  extra: { belt: 'lifting belt', chain: 'gold chain', medal: 'medal', towel: 'towel', bag: 'gym bag', knees: 'knee sleeves', cape: 'cape', tail: 'paddle tail', watch: 'stopwatch' },
+}
+export const partName = (slot: GearSlot, part: string) => PART_NAMES[slot][part] ?? part

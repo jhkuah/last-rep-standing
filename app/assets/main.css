@@ -1,1 +1,55 @@
 @import "tailwindcss";
+@import "@fontsource/dm-sans/400.css";
+@import "@fontsource/dm-sans/500.css";
+@import "@fontsource/dm-sans/700.css";
+@import "@fontsource/pixelify-sans/500.css";
+@import "@fontsource/pixelify-sans/700.css";
+
+/* Painted brick, white tiles, black rubber floor and yellow kettlebell paint. */
+:root {
+  color-scheme: light dark;
+  --brick: light-dark(#b8321f, #6d1d12);
+  --brick-deep: light-dark(#8f2415, #4f130b);
+  --card: light-dark(#fff, #241614);
+  --card-ink: light-dark(#1d1412, #f6ece9);
+  --card-quiet: light-dark(#6b5a56, #bba9a4);
+  --line: light-dark(#d9cfcc, #4b3531);
+  --wall: light-dark(#d5dcde, #c3cbcd);
+  --floor: #2a2d30;
+  --ink: #1d1412;
+  --hot: #ffd130;
+  --plate: #c8321f;
+}
+
+@theme inline {
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-pixel: "Pixelify Sans", "DM Sans", sans-serif;
+  --color-brick: var(--brick);
+  --color-brick-deep: var(--brick-deep);
+  --color-card: var(--card);
+  --color-card-ink: var(--card-ink);
+  --color-card-quiet: var(--card-quiet);
+  --color-line: var(--line);
+  --color-wall: var(--wall);
+  --color-floor: var(--floor);
+  --color-ink: var(--ink);
+  --color-hot: var(--hot);
+  --color-plate: var(--plate);
+}
+
+@layer base {
+  body { @apply bg-brick font-sans text-base text-white; }
+  h1, h2, h3 { @apply font-pixel leading-none font-bold text-balance; }
+  :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+  .on-card :focus-visible { outline-color: #2b6fd6; }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center border-2 border-card-ink bg-card px-4 py-1.5 font-medium text-card-ink;
+  }
+  .button:hover { @apply underline underline-offset-4; }
+  .button:disabled { @apply cursor-not-allowed no-underline opacity-55; }
+  .button-main { @apply border-ink bg-hot font-pixel text-xl font-bold text-ink; }
+  .panel { @apply bg-card p-4 text-card-ink sm:p-5; }
+}

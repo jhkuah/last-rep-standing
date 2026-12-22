@@ -20,8 +20,8 @@ export interface FightSetup {
 
 export interface Crit { title: string; kg: number | null; reps: number | null; seconds: number | null }
 export interface WorkoutScore { id: string; title: string; damage: number; crits: Crit[] }
-/** `rest` means no training was logged that day. Today can still change. */
-export interface DayScore { day: string; rest: boolean; damage: number; workouts: WorkoutScore[] }
+/** `rest` means no training was logged that day. Today can still change. `sets` are those that count within the daily limit. */
+export interface DayScore { day: string; rest: boolean; damage: number; workouts: WorkoutScore[]; sets: { weak: number; other: number } }
 export interface WeekScore {
   days: DayScore[]; fullDamage: number; damage: number; health: number; healthLeft: number
   goal: { need: number; have: number; broken: boolean } | null; won: boolean; finisherId: string | null

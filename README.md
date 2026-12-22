@@ -63,4 +63,19 @@ The browser tests use an installed Google Chrome and a stand-in for Hevy, so the
 - `app`: the pages, made with Nuxt.
 - `boss-fight-design.md`: the design, and why it works this way.
 
-It is set up for Railway with one web service and one Postgres. Hevy's webhook goes to `/api/hevy/webhook`.
+## Put it online
+
+It runs on Railway as one web service and one Postgres. Railway no longer reads `railway.json` for new projects, so these are set on the service:
+
+| Option | Value |
+|---|---|
+| Build command | `npm run build` |
+| Start command | `npm start` |
+| Health check | `/api/health` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `PORT` | `8080`, the same as the domain's port |
+| `RAILPACK_NODE_VERSION` | `24.24.0` |
+
+The other settings are in the table above. Keep one copy of the service running and never let it sleep, because it checks for due syncs every minute. In the Hevy OAuth app, the callback address is `https://<site>/oauth/callback` and the webhook is `https://<site>/api/hevy/webhook`.
+
+To put a new version online, run `railway up` from a clean checkout.

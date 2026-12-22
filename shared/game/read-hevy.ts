@@ -1,0 +1,52 @@
+import type { ExerciseKind, GameSet, GameWorkout, MuscleGroup, TemplateInfo } from './types'
+
+export interface HevySet {
+  index: number; type: string; weight_kg: number | null; reps: number | null
+  distance_meters: number | null; duration_seconds: number | null; rpe: number | null; custom_metric: number | null
+}
+export interface HevyExercise { index: number; title: string; notes: string; exercise_template_id: string; superset_id: number | null; sets: HevySet[] }
+export interface HevyWorkout {
+  id: string; title: string; description: string; routine_id: string | null
+  start_time: string; end_time: string; updated_at: string; created_at: string; exercises: HevyExercise[]
+}
+export interface HevyTemplate { id: string; title: string; type: string; primary_muscle_group: string; secondary_muscle_groups: string[]; is_custom: boolean }
+
+const GROUPS: Record<string, MuscleGroup> = {
+  quadriceps: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', abductors: 'legs', adductors: 'legs',
+  lats: 'back', upper_back: 'back', lower_back: 'back', traps: 'back',
+  biceps: 'arms', triceps: 'arms', forearms: 'arms', abdominals: 'core', chest: 'chest', shoulders: 'shoulders',
+}
+const KINDS: Record<string, ExerciseKind> = {
+  weight_reps: 'weighted', reps_only: 'bodyweight', bodyweight_reps: 'bodyweight', bodyweight_assisted_reps: 'assisted',
+  duration: 'timed', weight_duration: 'timed', distance_duration: 'cardio',
+}
+const CARDIO_SECONDS = 600
+const CARDIO_SETS = 3
+
+export const readTemplate = (t: HevyTemplate): TemplateInfo => ({
+  id: t.id,
+  group: GROUPS[t.primary_muscle_group] ?? 'other',
+  kind: t.primary_muscle_group === 'cardio' ? 'cardio' : KINDS[t.type] ?? 'other',
+})
+
+/** Keeps working sets only. Cardio becomes one set per 10 minutes, at most 3 per workout. */
+export function readWorkout(w: HevyWorkout, templates: Map<string, TemplateInfo>): GameWorkout {
+  let seconds = 0
+  let cardioSets = 0
+  const exercises = w.exercises.map((e) => {
+    const { group, kind } = templates.get(e.exercise_template_id) ?? { group: 'other' as const, kind: 'other' as const }
+    const working = e.sets.filter(s => s.type !== 'warmup' && (s.reps || s.duration_seconds || s.distance_meters))
+    let sets: GameSet[]
+    if (kind === 'cardio') {
+      seconds += working.reduce((sum, s) => sum + (s.duration_seconds ?? 0), 0)
+      const total = Math.min(CARDIO_SETS, Math.floor(seconds / CARDIO_SECONDS))
+      sets = Array.from({ length: total - cardioSets }, () => ({ kg: null, reps: null, seconds: CARDIO_SECONDS }))
+      cardioSets = total
+    }
+    else {
+      sets = working.map(s => ({ kg: s.weight_kg, reps: s.reps, seconds: s.duration_seconds }))
+    }
+    return { templateId: e.exercise_template_id, title: e.title, group, kind, sets }
+  })
+  return { id: w.id, title: w.title, startedAt: w.start_time, exercises }
+}

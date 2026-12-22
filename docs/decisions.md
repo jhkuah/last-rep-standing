@@ -92,6 +92,12 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - on wide screens the boss stays in view beside the longer panel — he had slipped below the fold — none.
 - the upgrade adds a column to the parts table and widens its key; the generated steps were in an order that fails and were corrected by hand — a test runs the upgrade on a database with an old part in it — generating it again would bring the wrong order back.
 
+## Quality check on 22 December
+
+- a page left open reads the stored game every 20 seconds while it is in view — someone with the game on a laptop and Hevy on a phone saw nothing happen — one small request to our own server each time, none to Hevy.
+- the invite code ignores capitals — a judge who types it differently was refused without a reason — a code is slightly easier to guess, which only costs account slots.
+- settings show a choice at once and take it back if it was not saved, as the fighter's look already did — ticking two muscles quickly on a slow connection lost the first one — none.
+
 ## Small things left for later
 
 - a custom exercise whose muscle is changed in Hevy keeps its old muscle here until another unknown exercise makes us read the list again.
@@ -102,3 +108,6 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - ten slow key refreshes at once could hold every database connection for up to 10 seconds.
 - leaving a muscle out and putting it back gives a new boss without using the weekly swap.
 - the invite code is part of a web address when connecting, so it can appear in browser history and the host's request log.
+- look changes made in the same instant, faster than the screen redraws, keep only the last one. Nobody can tap that fast.
+- after a win in the demo, the next gym buddy says he waits for a training day, but the demo week is over.
+- next to a long part name on a phone, the "Wear it" button moves to its own line.

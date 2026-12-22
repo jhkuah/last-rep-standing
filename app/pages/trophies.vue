@@ -32,7 +32,7 @@ const otherWeeks = ({ fighter, trophies }: GameView) =>
             <li v-for="f in game.trophies" :key="f.weekStart" class="grid grid-cols-[4rem_1fr] items-center gap-x-4 gap-y-1 border-t border-line py-3">
               <FigureSprite :figure="buildBoss(f.bossId, f.seed)" pose="defeated" :size="64" label="" aria-hidden="true" class="self-start" />
               <div class="grid min-w-0 gap-1">
-                <NuxtLink :to="`/result/${f.weekStart}`" class="font-pixel text-2xl leading-tight font-bold break-words underline-offset-4 hover:underline">{{ f.name }}</NuxtLink>
+                <NuxtLink :to="`/result/${f.weekStart}`" class="font-pixel text-2xl leading-tight font-bold wrap-anywhere underline-offset-4 hover:underline">{{ f.name }}</NuxtLink>
                 <p class="text-card-quiet">Week of {{ dayLabel(f.weekStart) }}{{ f.replayed ? ', replayed' : '' }}</p>
                 <LootOffer :game="game" :week-start="f.weekStart" />
                 <BuddyParts :game="game" :week-start="f.weekStart" />

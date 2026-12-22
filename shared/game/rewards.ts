@@ -1,6 +1,7 @@
-import { buildBoss, buildBuddy, type Colours, distance, EXCLUSIVE, type Figure, HAIR_TONES, KNOWN_FOR, randomFrom, rollColours, SKIN_TONES } from '../art/look'
+import { buildBoss, buildBuddy, buildOwner, type Colours, distance, EXCLUSIVE, type Figure, HAIR_TONES, KNOWN_FOR, OWNER_PRIZE, randomFrom, rollColours, SKIN_TONES } from '../art/look'
 import { GEAR_SLOTS, type GearSlot, HELD, PARTS } from '../art/parts'
 import type { Buddy } from './buddies'
+import { GYMS } from './gyms'
 import type { BossId, FightSetup } from './types'
 
 /** `buddy` is the number of the gym buddy who left it, or 0 for the boss himself. */
@@ -10,15 +11,21 @@ export interface FighterLook { build: string; head: string; hair: string; beard:
 /** Chest fur is his own, not something to wear. */
 const isGear = (slot: GearSlot, part: string) => part !== 'none' && part !== 'fur' && (slot !== 'arms' || HELD.includes(part))
 
-/** The part a win gives. The week's boss and what is already owned decide it, so asking again changes nothing. */
-export function pickLoot(setup: FightSetup, owned: LootPart[]): LootPart {
+const isOwners = ({ slot, part }: LootPart) => Object.values(OWNER_PRIZE).some(prize => prize[0] === slot && prize[1] === part)
+
+/**
+ * The part a win gives. The week's boss and what is already owned decide it, so asking again changes nothing.
+ * `owner` is the gym he owns, if he owns one.
+ */
+export function pickLoot(setup: FightSetup, owned: LootPart[], owner: number | null = null): LootPart {
   const { bossId, seed } = setup
-  const first = !owned.some(o => o.bossId === bossId && !o.buddy)
+  if (owner !== null) return takeFrom(buildOwner(owner), setup, 0, seed, owned, OWNER_PRIZE[owner]![0])
+  const first = !owned.some(o => o.bossId === bossId && !o.buddy && !isOwners(o))
   return takeFrom(buildBoss(bossId, seed), setup, 0, seed, owned, first ? KNOWN_FOR[bossId] : undefined)
 }
 
 /** The part a beaten buddy leaves. */
-export const pickBuddyLoot = (setup: FightSetup, { number, seed }: Buddy, owned: LootPart[]) => takeFrom(buildBuddy(seed), setup, number, seed, owned)
+export const pickBuddyLoot = (setup: FightSetup, { number, seed, gym }: Buddy, owned: LootPart[]) => takeFrom(buildBuddy(seed, gym), setup, number, seed, owned)
 
 function takeFrom({ parts, colours }: Figure, { weekStart, bossId }: FightSetup, buddy: number, seed: number, owned: LootPart[], known?: GearSlot): LootPart {
   const give = (slot: GearSlot): LootPart => ({ weekStart, bossId, buddy, slot, part: parts[slot], print: slot === 'top' ? parts.print : null, colours })
@@ -73,10 +80,8 @@ export function dress(fighter: Figure, worn: LootPart[]): Figure {
   return { ...fighter, parts, gear }
 }
 
-const TITLES: [wins: number, title: string][] = [
-  [0, 'Rookie'], [1, 'Regular'], [3, 'Spotter'], [6, 'Plate Loader'], [10, 'Iron Veteran'], [16, 'Boss Breaker'], [26, 'Platform Hero'], [40, 'Gym Legend'],
-]
-/** Counts bosses beaten since connecting. */
+const TITLES: [wins: number, title: string][] = [[0, 'Rookie'], ...GYMS.map(({ wins, title }): [number, string] => [wins, title])]
+/** Counts bosses beaten since connecting. Each cleared gym brings the next one. */
 export function titleFor(wins: number): { title: string; next: { title: string; wins: number } | null } {
   const at = TITLES.findLastIndex(([needed]) => wins >= needed)
   const next = TITLES[at + 1]
@@ -84,11 +89,17 @@ export function titleFor(wins: number): { title: string; next: { title: string; 
 }
 
 const PART_NAMES: Record<GearSlot, Record<string, string>> = {
-  hat: { headband: 'headband', cap: 'cap', backcap: 'backwards cap', beanie: 'beanie', phones: 'headphones', nightcap: 'nightcap', platypus: 'platypus hat' },
-  top: { stringer: 'stringer vest', tank: 'tank top', cutoff: 'cut-off shirt', tee: 't-shirt', hoodie: 'hoodie', longsleeve: 'long-sleeved shirt' },
-  bottoms: { shorts: 'shorts', long: 'long shorts', split: 'tiny shorts', joggers: 'joggers', tights: 'shorts over tights', pyjama: 'pyjama bottoms', wisp: 'ghost tail' },
-  shoes: { runners: 'trainers', flats: 'lifting flats', hightops: 'high tops', slides: 'slides', furboots: 'fur boots' },
-  arms: { bells: 'dumbbells', shaker: 'shaker', phone: 'phone', bar: 'loaded barbell' },
-  extra: { belt: 'lifting belt', chain: 'gold chain', medal: 'medal', towel: 'towel', bag: 'gym bag', knees: 'knee sleeves', cape: 'cape', tail: 'paddle tail', watch: 'stopwatch' },
+  hat: { headband: 'headband', cap: 'cap', backcap: 'backwards cap', beanie: 'beanie', phones: 'headphones', nightcap: 'nightcap', platypus: 'platypus hat', crown: 'crown', shades: 'sunglasses', torch: 'head torch', shower: 'shower cap' },
+  top: { stringer: 'stringer vest', tank: 'tank top', cutoff: 'cut-off shirt', tee: 't-shirt', hoodie: 'hoodie', longsleeve: 'long-sleeved shirt', robe: 'bathrobe' },
+  bottoms: { shorts: 'shorts', long: 'long shorts', split: 'tiny shorts', joggers: 'joggers', tights: 'shorts over tights', pyjama: 'pyjama bottoms', wisp: 'ghost tail', board: 'flowery shorts', warmers: 'leg warmers' },
+  shoes: { runners: 'trainers', flats: 'lifting flats', hightops: 'high tops', slides: 'slides', furboots: 'fur boots', wellies: 'rubber boots', bunny: 'bunny slippers', flippers: 'flippers' },
+  arms: {
+    bells: 'dumbbells', shaker: 'shaker', phone: 'phone', bar: 'loaded barbell', clipboard: 'clipboard', finger: 'foam finger', bucket: 'bucket',
+    can: 'giant energy drink', kettle: 'kettlebell', cup: 'trophy cup',
+  },
+  extra: {
+    belt: 'lifting belt', chain: 'gold chain', medal: 'medal', towel: 'towel', bag: 'gym bag', knees: 'knee sleeves', cape: 'cape', tail: 'paddle tail', watch: 'stopwatch',
+    chains: 'steel chains', apron: 'leather apron', ring: 'duck swim ring', goldbelt: 'title belt',
+  },
 }
 export const partName = (slot: GearSlot, part: string) => PART_NAMES[slot][part] ?? part

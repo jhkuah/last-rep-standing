@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { buildBoss } from '#shared/art/look'
+import { buildFoe } from '#shared/art/look'
+import { GYMS } from '#shared/game/gyms'
 import type { GameView } from '#shared/game/view'
 import { critText } from '#shared/game/view'
 
@@ -14,20 +15,22 @@ const find = ({ lastFight, trophies, replay }: GameView) => [...(lastFight ? [la
   <GameGate v-slot="{ game }">
     <template v-for="fight in [find(game)]" :key="week">
       <div v-if="fight" class="grid gap-6">
-        <section class="wall grid gap-4 p-4 text-ink">
+        <section class="wall relative grid gap-4 p-4 text-ink" :style="gymStyle(fight.gym)">
+          <GymRoom :gym="fight.gym" />
           <h1 class="text-4xl sm:text-5xl lg:text-6xl">{{ fight.won ? `You beat ${fight.name}` : `${fight.name} got away` }}</h1>
           <div class="flex items-end justify-between sm:justify-start sm:gap-12">
             <figure v-if="fight.won" class="w-32 shrink-0 sm:w-64">
               <FigureSprite :figure="game.fighter.figure" :label="fighterLabel(game.fighter)" class="w-full" />
               <figcaption class="pt-1 text-center font-pixel font-medium text-white">{{ game.fighter.title }}</figcaption>
             </figure>
-            <FigureSprite :figure="buildBoss(fight.bossId, fight.seed)" :pose="fight.won ? 'defeated' : 'ready'" :label="`${fight.name}, ${fight.won ? 'defeated' : 'standing'}`" class="mb-7 w-48 shrink-0 max-[359px]:-ml-8 sm:w-64" />
+            <FigureSprite :figure="buildFoe(fight)" :pose="fight.won ? 'defeated' : 'ready'" :label="`${fight.name}, ${fight.won ? 'defeated' : 'standing'}`" class="mb-7 w-48 shrink-0 max-[359px]:-ml-8 sm:w-64" />
           </div>
         </section>
         <div class="mx-4 panel on-card grid items-start gap-8 lg:grid-cols-2">
           <section class="grid gap-4" aria-label="What happened">
             <p>Week of {{ dayLabel(fight.weekStart) }}<template v-if="fight.replayed">, replayed from before you connected</template>.</p>
             <template v-if="fight.won">
+              <p v-if="fight.clears" class="text-lg font-bold">You cleared the {{ GYMS[fight.gym]!.name }}.</p>
               <p v-if="fight.finisherTitle">The workout that finished him: <strong class="break-words">{{ fight.finisherTitle }}</strong>.</p>
               <p v-if="fight.finisher">Critical hit: {{ critText(fight.finisher, game.unit) }}.</p>
               <LootOffer :game="game" :week-start="fight.weekStart" />
@@ -53,10 +56,7 @@ const find = ({ lastFight, trophies, replay }: GameView) => [...(lastFight ? [la
 
 <style scoped>
 .wall {
-  background:
-    linear-gradient(var(--floor), var(--floor)) bottom / 100% 5.5rem no-repeat,
-    repeating-linear-gradient(0deg, #0000 0 46px, #0001 46px 48px),
-    repeating-linear-gradient(90deg, #0000 0 46px, #0001 46px 48px),
-    var(--wall);
+  --floor-height: 5.5rem;
+  isolation: isolate; background: linear-gradient(var(--floor), var(--floor)) bottom / 100% var(--floor-height) no-repeat, var(--wall);
 }
 </style>

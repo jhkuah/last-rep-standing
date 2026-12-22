@@ -1,26 +1,33 @@
 <script setup lang="ts">
-import { buildBoss, type Figure } from '#shared/art/look'
+import { buildFoe, type Figure } from '#shared/art/look'
 import type { Pose } from '#shared/art/render'
 import { bossName } from '#shared/game/bosses'
+import { capital, GYMS } from '#shared/game/gyms'
 import type { FightView } from '#shared/game/view'
 
 const { view, fighter, fighterLabel, title } = defineProps<{ view: FightView; fighter: Figure; fighterLabel: string; title: string }>()
 
-const name = computed(() => bossName(view.setup))
-const boss = computed(() => buildBoss(view.setup.bossId, view.setup.seed))
+const name = computed(() => view.name)
+const place = computed(() => {
+  const { name: gym } = GYMS[view.gym]!
+  return view.owner === null ? capital(gym) : `Owner of the ${gym}. Fights like ${bossName(view.setup)}.`
+})
+const boss = computed(() => buildFoe({ ...view.setup, owner: view.owner }))
 const struck = useHit(() => view.score.damage)
 const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' : 'ready'))
 </script>
 
 <template>
   <!-- stays in view next to the longer panel -->
-  <section class="arena text-ink lg:sticky lg:top-0 lg:h-[min(100vh,44rem)] lg:self-start" aria-labelledby="boss-name">
+  <section class="arena relative text-ink lg:sticky lg:top-0 lg:h-[min(100vh,44rem)] lg:self-start" aria-labelledby="boss-name" :style="gymStyle(view.gym)">
+    <GymRoom :gym="view.gym" />
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h1 id="boss-name" class="text-4xl sm:text-5xl lg:text-6xl">{{ name }}</h1>
       <p v-if="view.won" class="font-pixel text-2xl font-bold">Defeated</p>
       <p v-else-if="view.startsOn" class="font-medium">Starts Monday</p>
       <p v-else-if="view.daysLeft" class="font-medium">{{ view.daysLeft }} {{ view.daysLeft === 1 ? 'day' : 'days' }} left</p>
       <p v-else class="font-pixel text-2xl font-bold">Escaped</p>
+      <p class="w-full font-medium">{{ place }}</p>
     </div>
     <p class="speech" aria-live="polite">{{ view.line }}</p>
     <div class="flex items-end justify-between">
@@ -37,12 +44,9 @@ const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' 
 
 <style scoped>
 .arena {
-  display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; overflow: hidden;
-  background:
-    linear-gradient(var(--floor), var(--floor)) bottom / 100% 5.5rem no-repeat,
-    repeating-linear-gradient(0deg, #0000 0 46px, #0001 46px 48px),
-    repeating-linear-gradient(90deg, #0000 0 46px, #0001 46px 48px),
-    var(--wall);
+  --floor-height: 5.5rem;
+  display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; overflow: hidden; isolation: isolate;
+  background: linear-gradient(var(--floor), var(--floor)) bottom / 100% var(--floor-height) no-repeat, var(--wall);
 }
 .speech {
   align-self: flex-end; margin-top: auto; max-width: 34ch; padding: 0.5rem 0.75rem; background: #fff; font-weight: 500;

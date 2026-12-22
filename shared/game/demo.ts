@@ -48,7 +48,7 @@ export function demoReplays(now: Date): PastFight[] {
     const weekStart = addDays(monday, -7 * back)
     const setup = createFight({ workouts, weekStart, timeZone: DEMO_ZONE, excluded: [], previousBossId, skip: [], seedKey: DEMO_SEED })
     const score = scoreWeek(setup, workouts, { recovery: false, now: weekEndsAt(weekStart, DEMO_ZONE) })
-    fights.unshift(toPastFight(setup, score, { won: score.won, replayed: true }))
+    fights.unshift(toPastFight(setup, score, { won: score.won, replayed: true, wins: 0 }))
     previousBossId = setup.bossId
   }
   return fights

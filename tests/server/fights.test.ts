@@ -1,9 +1,12 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { fights, lifters } from '../../server/db/schema'
 import { gameView, setExcluded, setLook, setRecovery, setUnit, swapBoss, wearLoot } from '../../server/lib/fights'
 import { LifterGoneError } from '../../server/lib/hevy'
 import { syncLifter } from '../../server/lib/sync'
+import { addDays } from '../../shared/game/calendar'
+import { CROWDS } from '../../shared/game/buddies'
+import { OWNER_LINES } from '../../shared/game/gyms'
 import { startingLook } from '../../shared/game/rewards'
 import { DAY, HOUR, hevyWorkout, testWorld, toHevy } from './setup'
 import { ex, workout } from '../helpers'
@@ -259,6 +262,106 @@ describe('the next boss', () => {
     w.goTo(WEEK_END + 15 * DAY)
     await w.sync()
     expect((await w.rows()).fights.filter(f => f.weekStart >= THIS_WEEK).map(f => f.weekStart)).toEqual([THIS_WEEK, NEXT_WEEK, '2027-01-04', '2027-01-11'])
+  })
+})
+
+/** Bosses beaten in earlier weeks, long before the ones a new lifter gets replayed. */
+async function pastWins(w: Awaited<ReturnType<typeof world>>, wins: number) {
+  const { setup } = await w.fight()
+  await w.db.insert(fights).values(Array.from({ length: wins }, (_, i) => {
+    const weekStart = addDays(THIS_WEEK, -7 * (10 + wins - i))
+    const wonAt = new Date(`${addDays(weekStart, 3)}T12:00:00Z`)
+    return { lifterId: w.id, weekStart, setup: { ...setup, weekStart }, wonAt, closedAt: wonAt }
+  }))
+}
+
+describe('the gym tour', () => {
+  it('starts in the garage and moves on with the first win', async () => {
+    const w = await world()
+    expect((await w.view()).fight).toMatchObject({ gym: 0, owner: null, clears: true, name: 'The Leg Day Dodger' })
+    await w.win()
+    const { beaten, fight, trophies } = await w.view()
+    expect(beaten).toMatchObject({ gym: 0, clears: true, won: true })
+    expect(fight).toMatchObject({ gym: 1, owner: null, clears: false })
+    expect(trophies[0]).toMatchObject({ gym: 0, clears: true })
+    for (const old of trophies.slice(1)) expect(old).toMatchObject({ replayed: true, gym: 0, owner: null, clears: false })
+  })
+  it('puts the owner in the way of the win that clears a gym, and he leaves what only he has', async () => {
+    const w = await world()
+    const boss = (await w.view()).fight!
+    await pastWins(w, 2)
+    const { fight } = await w.view()
+    expect(fight).toMatchObject({ gym: 1, owner: 1, clears: true, name: 'Damp Dennis', setup: boss.setup, score: boss.score, hint: boss.hint })
+    expect(OWNER_LINES[1]!.ready).toContain(fight!.line)
+    await w.win()
+    const after = await w.view()
+    expect(await bossParts(w)).toMatchObject([{ slot: 'shoes', part: 'wellies', bossId: 'dodger' }])
+    expect(after.trophies[0]).toMatchObject({ name: 'Damp Dennis', owner: 1, clears: true })
+    expect(after.beaten).toMatchObject({ name: 'Damp Dennis', gym: 1 })
+    expect(after.fight).toMatchObject({ gym: 2, owner: null })
+    expect(after.fighter).toMatchObject({ wins: 3, title: 'Spotter' })
+  })
+  it('has him wait when he gets away', async () => {
+    const w = await world()
+    await pastWins(w, 2)
+    w.goTo(WEEK_END + HOUR)
+    await w.sync()
+    const { lastFight, fight, fighter } = await w.view()
+    expect(lastFight).toMatchObject({ weekStart: THIS_WEEK, won: false, name: 'Damp Dennis' })
+    expect(fight).toMatchObject({ setup: { weekStart: NEXT_WEEK }, name: 'Damp Dennis', owner: 1 })
+    expect(fighter.wins).toBe(2)
+  })
+  const lateLegs = async (wins: number) => {
+    const w = await world()
+    await pastWins(w, wins)
+    w.save(w.user, 'push', new Date('2026-12-22T18:00:00Z'))
+    w.save(w.user, 'push', new Date('2026-12-23T11:00:00Z'))
+    await w.sync()
+    w.goTo(WEEK_END + 5 * HOUR)
+    await w.sync()
+    return w
+  }
+  it('makes the boss on stage the owner when a late win leaves only him', async () => {
+    const w = await lateLegs(1)
+    const before = (await w.view()).fight!
+    expect(before).toMatchObject({ gym: 1, owner: null })
+    w.save(w.user, 'legs', new Date('2026-12-27T10:00:00Z'))
+    w.clock.advance(HOUR)
+    await w.sync()
+    const { fight, lastFight } = await w.view()
+    expect(lastFight).toMatchObject({ won: true, owner: null, name: 'The Leg Day Dodger' })
+    expect(fight).toMatchObject({ gym: 1, owner: 1, name: 'Damp Dennis', setup: before.setup })
+  })
+  it('goes by the order in which bosses fell, so a win that comes late changes no other', async () => {
+    const w = await lateLegs(1)
+    await w.db.update(fights).set({ wonAt: w.clock.now() }).where(and(eq(fights.lifterId, w.id), eq(fights.weekStart, NEXT_WEEK)))
+    const second = (await w.view()).trophies.find(t => t.weekStart === NEXT_WEEK)
+    expect(second).toMatchObject({ gym: 1, owner: null })
+    w.save(w.user, 'legs', new Date('2026-12-27T10:00:00Z'))
+    w.clock.advance(HOUR)
+    await w.sync()
+    const { trophies } = await w.view()
+    expect(trophies.find(t => t.weekStart === NEXT_WEEK)).toEqual(second)
+    expect(trophies.find(t => t.weekStart === THIS_WEEK)).toMatchObject({ owner: 1, name: 'Damp Dennis' })
+    expect(await bossParts(w)).toMatchObject([{ part: 'wellies' }])
+  })
+  it('gives the owner another weak spot when the boss is swapped', async () => {
+    const w = await world()
+    await pastWins(w, 2)
+    expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(true)
+    const { fight } = await w.view()
+    expect(fight).toMatchObject({ owner: 1, name: 'Damp Dennis' })
+    expect(fight!.setup.bossId).not.toBe('dodger')
+  })
+  it('has the crowd of the gym where the week is fought, also after the win', async () => {
+    const w = await world()
+    await pastWins(w, 2)
+    await w.win()
+    const { buddies, fighter } = await w.view()
+    const names = [...buddies!.beaten, buddies!.now!].map(b => b.name)
+    expect(names.length).toBeGreaterThan(2)
+    for (const name of names) expect(CROWDS[1]).toContain(name)
+    expect(fighter.loot.filter(l => l.weekStart === THIS_WEEK && l.buddy).map(l => l.from)).toEqual(names.slice(0, -1))
   })
 })
 

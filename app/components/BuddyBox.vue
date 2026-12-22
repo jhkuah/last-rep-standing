@@ -5,12 +5,12 @@ import type { BuddiesView } from '#shared/game/buddies'
 /** The gym buddy who is there now, and the one who just fell. `damage` is everything done this week. */
 const { buddies, damage } = defineProps<{ buddies: BuddiesView; damage: number }>()
 const struck = useHit(() => damage)
-const fallen = computed(() => buddies.latest && { ...buddies.latest, figure: buildBuddy(buddies.latest.seed) })
-const next = computed(() => buddies.now && { ...buddies.now, figure: buildBuddy(buddies.now.seed) })
+const fallen = computed(() => buddies.latest && { ...buddies.latest, figure: buildBuddy(buddies.latest.seed, buddies.latest.gym) })
+const next = computed(() => buddies.now && { ...buddies.now, figure: buildBuddy(buddies.now.seed, buddies.now.gym) })
 </script>
 
 <template>
-  <section v-if="fallen || next" class="grid gap-4 border-t border-line pt-5" aria-labelledby="gym-buddy">
+  <section v-if="fallen || next" class="grid gap-4 border-t border-line pt-5" aria-labelledby="gym-buddy" :style="gymStyle((next ?? fallen)!.gym)">
     <h2 id="gym-buddy" class="text-3xl">Gym buddy</h2>
     <p v-if="!buddies.beaten.length">Your workouts hit him too. Beat him and you keep a piece of his outfit.</p>
     <div aria-live="polite" :class="{ contents: !fallen }">

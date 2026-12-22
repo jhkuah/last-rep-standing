@@ -2,13 +2,16 @@ import type { Figure } from '../art/look'
 import { bossName } from './bosses'
 import type { BuddiesView } from './buddies'
 import { addDays, daysBetween, localDay } from './calendar'
+import { GYMS, ownerLine, type Place, placeAt, PRACTICE } from './gyms'
 import { lineFor, type Moment, shortName, showWeight, type Unit } from './lines'
 import type { FighterLook, LootPart } from './rewards'
 import { RULES } from './rules'
 import { scoreWeek } from './score'
 import type { BossId, Crit, FightSetup, GameWorkout, MuscleGroup, WeekScore } from './types'
 
-export interface FightView {
+export interface FightView extends Place {
+  /** Who he is: a boss, or the owner of a gym. */
+  name: string
   setup: FightSetup; score: WeekScore; recovery: boolean; daysLeft: number; line: string; hint: string; canSwap: boolean
   /** True once the fight was won, even if the winning workout is deleted later. Screens use this, not `score.won`. */
   won: boolean
@@ -17,7 +20,8 @@ export interface FightView {
   /** The Monday Recovery week can be used again. Null when it can be used now. */
   recoveryFrom: string | null
 }
-export interface PastFight {
+/** He cleared his gym if `won` and `clears`. */
+export interface PastFight extends Place {
   weekStart: string; bossId: BossId; name: string; seed: number; won: boolean; replayed: boolean
   finisherTitle: string | null; finisher: Crit | null
 }
@@ -36,7 +40,13 @@ export interface GameView {
     loot: (LootPart & { worn: boolean; from: string | null })[]
   }
 }
-export interface ViewOptions { recovery: boolean; now: Date; unit: Unit; swapped: boolean; wonAt: Date | null; recoveryFrom: string | null }
+export interface ViewOptions {
+  recovery: boolean; now: Date; unit: Unit; swapped: boolean; wonAt: Date | null; recoveryFrom: string | null
+  /** How many bosses had fallen before this fight. */
+  wins: number
+}
+/** Who is fought where. An owner stands in for the boss, whose health and weak spot he has. */
+export const foeName = (setup: FightSetup, owner: number | null) => (owner === null ? bossName(setup) : GYMS[owner]!.owner!)
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 /** What the armour bar counts. */
@@ -115,7 +125,7 @@ function hintFor(setup: FightSetup, score: WeekScore, daysLeft: number, unit: Un
 }
 
 /** Everything the fight screen shows. `workouts` must include the 28 days before the fight. */
-export function toFightView(setup: FightSetup, workouts: GameWorkout[], { recovery, now, unit, swapped, wonAt, recoveryFrom }: ViewOptions): FightView {
+export function toFightView(setup: FightSetup, workouts: GameWorkout[], { recovery, now, unit, swapped, wonAt, recoveryFrom, wins }: ViewOptions): FightView {
   const score = scoreWeek(setup, workouts, { recovery, now })
   const today = localDay(now.toISOString(), setup.timeZone)
   const daysLeft = Math.min(7, Math.max(0, daysBetween(today, addDays(setup.weekStart, 7))))
@@ -123,18 +133,21 @@ export function toFightView(setup: FightSetup, workouts: GameWorkout[], { recove
   const startsOn = today < setup.weekStart ? setup.weekStart : null
   const logged = score.days.reduce((n, d) => n + d.workouts.length, 0)
   const moment: Moment = won ? 'defeated' : !daysLeft ? 'escaped' : score.goal?.broken ? 'armourBroken' : score.damage ? 'hit' : 'ready'
+  const salt = moment === 'ready' ? score.days.length : logged
+  const place = placeAt(wins)
   return {
-    setup, score, recovery, daysLeft, won, startsOn, recoveryFrom,
-    line: lineFor(setup, moment, moment === 'ready' ? score.days.length : logged, unit),
+    setup, score, recovery, daysLeft, won, startsOn, recoveryFrom, ...place, name: foeName(setup, place.owner),
+    line: place.owner === null ? lineFor(setup, moment, salt, unit) : ownerLine(place.owner, moment, setup.seed + salt),
     hint: won ? 'Beaten. The next boss is on his way.' : startsOn ? earlyHint(score) : daysLeft ? hintFor(setup, score, daysLeft, unit) : 'He got away. That costs you nothing.',
     canSwap: !swapped && !won && daysLeft > 0 && setup.bossId !== 'past' && setup.bossId !== 'gymtimidator',
   }
 }
 
-export function toPastFight(setup: FightSetup, score: WeekScore, { won, replayed }: { won: boolean; replayed: boolean }): PastFight {
+export function toPastFight(setup: FightSetup, score: WeekScore, { won, replayed, wins }: { won: boolean; replayed: boolean; wins: number }): PastFight {
+  const place = replayed ? PRACTICE : placeAt(wins)
   const last = won ? score.days.flatMap(d => d.workouts).find(w => w.id === score.finisherId) : undefined
   return {
-    weekStart: setup.weekStart, bossId: setup.bossId, name: bossName(setup), seed: setup.seed, won, replayed,
+    weekStart: setup.weekStart, bossId: setup.bossId, name: foeName(setup, place.owner), seed: setup.seed, won, replayed, ...place,
     finisherTitle: last?.title ?? null, finisher: last?.crits[0] ?? null,
   }
 }

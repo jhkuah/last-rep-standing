@@ -4,7 +4,7 @@ import type { PastFight } from '../../shared/game/view'
 
 const WEIGHT = /\d\s*(kg|kilo|lb|pound)/i
 const won: PastFight = {
-  weekStart: '2026-12-21', bossId: 'dodger', name: 'The Leg Day Dodger', seed: 1, won: true, replayed: false,
+  weekStart: '2026-12-21', bossId: 'dodger', name: 'The Leg Day Dodger', seed: 1, won: true, replayed: false, gym: 1, owner: null, clears: false,
   finisherTitle: 'Push day', finisher: { title: 'Bench Press (Barbell)', kg: 80, reps: 9, seconds: null },
 }
 const text = (fight: Partial<PastFight>, weights = false, unit: 'kg' | 'lb' = 'kg') => sharePictureText({ ...won, ...fight }, 'Spotter', { weights, unit })
@@ -44,6 +44,16 @@ describe('the words on the picture', () => {
     expect(withBuddies(2, { bossId: 'past', name: 'Past You' })[1]).toBe('And 2 of my gym buddies')
     expect(withBuddies(2, { won: false })).toEqual(['The Leg Day Dodger got away', 'But I beat 2 of his gym buddies', 'Week of 21 December 2026', 'There is always another Monday.'])
     expect(withBuddies(0)).toEqual(text({}))
+  })
+  it('says when the win cleared a gym, and only then', () => {
+    const cleared = text({ gym: 2, owner: 2, clears: true, name: 'Manager Marcel' })
+    expect(cleared.slice(0, 3)).toEqual(['I beat Manager Marcel', 'Cleared the hotel gym', 'Week of 21 December 2026'])
+    expect(text({ gym: 2, owner: 2, clears: true, name: 'Manager Marcel', won: false }).join()).not.toContain('leared')
+  })
+  it('names an owner who fights like Past You', () => {
+    const owner = { bossId: 'past', name: 'Damp Dennis', owner: 1 } as const
+    expect(text(owner)[0]).toBe('I beat Damp Dennis')
+    expect(sharePictureText({ ...won, ...owner }, 'Spotter', { weights: false, unit: 'kg', buddies: 2 })[1]).toBe('And 2 of his gym buddies')
   })
   it('says when a week was replayed', () => expect(text({ replayed: true })[1]).toBe('Week of 21 December 2026, replayed'))
   it('is kind about an escape, without title or workout', () => {

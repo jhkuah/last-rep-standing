@@ -81,8 +81,12 @@ test('each normal workout beats a gym buddy, and his part can be worn', async ({
 
 test('the next boss comes as soon as the last one falls, and starts his week hurt', async ({ page }) => {
   await page.goto('/demo', { waitUntil: 'networkidle' })
+  await expect(page.getByText('Your first win clears the garage gym.')).toBeVisible()
   await legs(page).click()
   await pushUntilWon(page)
+  await expect(page.getByText('Garage gym cleared. Next stop: the basement gym.')).toBeVisible()
+  await expect(page.getByText('2 more wins clear the basement gym.')).toBeVisible()
+  await expect(page.getByText('Basement gym', { exact: true }).first()).toBeVisible()
   const name = page.getByRole('heading', { level: 1 })
   await expect(name).not.toHaveText('The Leg Day Dodger')
   const next = (await name.textContent())!

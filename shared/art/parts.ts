@@ -132,9 +132,26 @@ const HAT: Record<string, (l: Layer, h: HeadShape) => unknown> = {
     l.ellipse(27, h.top - 2, 2, 2, white).ellipse(36, h.top - 2, 2, 2, white).rect(27, h.top - 2, 1, 2, black).rect(36, h.top - 2, 1, 2, black)
     l.ellipse(MIDDLE, h.top + 4, 11, 2.3, gold).rect(28, h.top + 3, 2, 1, black).rect(34, h.top + 3, 2, 1, black)
   },
+  crown(l, h) {
+    l.rect(23, h.top - 1, 18, 4, gold).rect(23, h.top + 1, 18, 1, red)
+    for (const x of [23, 27, 31, 35, 39]) l.rect(x, h.top - 4, 2, 3, gold)
+    l.rect(31, h.top - 5, 2, 1, gold)
+  },
+  shades: (l, h) => l.centred(['aaaaaaaaaaaaaaaaaa', 'a554555aaaa554555a', 'a545555a..a545555a', '.555555....555555.', '..5555......5555..'], h.top + 5),
+  torch(l, h) {
+    for (let j = 1; j < 4; j++) l.row(h.top + j, h.half(j) + 0.8, accent)
+    l.rect(28, h.top - 2, 8, 7, black).rect(29, h.top - 1, 6, 5, gold).rect(30, h.top, 3, 3, white)
+  },
+  shower(l, h) {
+    for (let j = -5; j < 3; j++) l.row(h.top + j, (h.half(Math.max(1, j)) + 2.4) * (j < 0 ? Math.sqrt(1 - (j / 6) ** 2) : 1), accent)
+    for (const [x, y] of [[25, 0], [29, -3], [33, 0], [37, -2], [40, 1]] as Point[]) l.rect(x, h.top + y, 2, 2, white)
+    for (let x = 22; x < 42; x++) l.rect(x, h.top + 3 + x % 2, 1, 1, white)
+  },
 }
 /** Hats that cover the crown, so hair above the brim is not drawn. */
-export const DOMED = ['cap', 'backcap', 'beanie', 'nightcap', 'platypus']
+export const DOMED = ['cap', 'backcap', 'beanie', 'nightcap', 'platypus', 'shower']
+/** The one thing for the head that is meant to cover the eyes. */
+export const GLASSES = 'shades'
 
 /** `covers` says if cloth covers a spot: `d` from the middle, `t` down the torso, `k` its half width. */
 interface Top { covers: (d: number, t: number, k: number) => boolean; sleeve: number }
@@ -147,6 +164,7 @@ const TOP: Record<string, Top> = {
   hoodie: { covers: () => true, sleeve: 0.93 },
   longsleeve: { covers: (d, t) => t > 0.04 || d > 3.6, sleeve: 0.95 },
   fur: { covers: () => false, sleeve: 0 },
+  robe: { covers: (d, t) => d > 4.4 - t * 7, sleeve: 0.93 },
 }
 const PRINT: Record<string, string[] | 'stripe' | null> = {
   plain: null,
@@ -156,10 +174,11 @@ const PRINT: Record<string, string[] | 'stripe' | null> = {
   stripe: 'stripe',
 }
 /** `length` is how far down the leg the cloth goes. */
-interface Bottoms { length: number; cuff?: boolean; tights?: boolean; stripes?: boolean }
+interface Bottoms { length: number; cuff?: boolean; tights?: boolean; stripes?: boolean; flowers?: boolean; warmers?: boolean }
 const BOTTOMS: Record<string, Bottoms> = {
   shorts: { length: 0.46 }, long: { length: 0.68 }, split: { length: 0.2 }, joggers: { length: 0.96, cuff: true },
   tights: { length: 0.36, tights: true }, pyjama: { length: 1, stripes: true }, wisp: { length: 0 },
+  board: { length: 0.66, flowers: true }, warmers: { length: 0.3, warmers: true },
 }
 const SHOES: Record<string, (l: Layer, x: number) => unknown> = {
   runners: (l, x) => l.rect(x - 4, 55, 8, 4, accent).rect(x - 4, 58, 8, 2, white).rect(x - 1, 55, 2, 1, white),
@@ -170,6 +189,10 @@ const SHOES: Record<string, (l: Layer, x: number) => unknown> = {
     l.rect(x - 4, 53, 8, 7, hair)
     for (let i = 0; i < 4; i++) l.rect(x - 5 + i * 2.6, 51 + i % 2, 2, 2, hair)
   },
+  wellies: (l, x) => l.rect(x - 4, 47, 8, 11, accent).rect(x - 5, 55, 9, 4, accent).rect(x - 4, 47, 8, 2, white).rect(x - 5, 58, 9, 2, black),
+  bunny: (l, x) => l.rect(x - 5, 54, 9, 6, white).rect(x - 4, 49, 2, 5, white).rect(x, 49, 2, 5, white).rect(x - 4, 50, 1, 3, accent).rect(x, 50, 1, 3, accent)
+    .rect(x - 4, 55, 1, 2, black).rect(x, 55, 1, 2, black).rect(x - 2, 57, 2, 1, accent),
+  flippers: (l, x) => l.rect(x - 3, 54, 6, 4, accent).rect(x - 8, 57, 11, 3, accent).rect(x - 12, 58, 5, 2, accent).rect(x - 11, 58, 7, 1, white).rect(x - 3, 55, 6, 1, black),
 }
 
 /** Arm paths start at the left shoulder. The right arm is drawn the same way, then flipped. */
@@ -193,10 +216,35 @@ const ARMS: Record<string, Arms> = {
     item: (l, x, y) => l.rect(x - 3, y - 9, 6, 9, black).rect(x - 2, y - 8, 4, 6, accent),
   },
   bar: { left: (x, y) => [[x, y], [x - 5, y + 6], [x - 6, y - 3]], barbell: true },
+  clipboard: {
+    left: (x, y) => [[x, y], [x - 5, y + 8], [x - 2, y + 4]], right: hanging,
+    item: (l, x, y) => l.rect(x - 6, y - 11, 11, 14, black).rect(x - 5, y - 9, 9, 11, white).rect(x - 3, y - 12, 5, 3, steel)
+      .rect(x - 4, y - 7, 6, 1, steel).rect(x - 4, y - 5, 7, 1, steel).rect(x - 4, y - 3, 5, 1, accent),
+  },
+  finger: {
+    left: (x, y) => [[x, y], [x - 6, y + 2], [x - 5, y - 5]], right: hanging,
+    item: (l, x, y) => l.rect(x - 5, y - 8, 10, 9, accent).rect(x - 2, y - 17, 4, 9, accent).rect(x + 5, y - 6, 2, 5, accent).rect(x - 1, y - 6, 2, 5, white).rect(x - 2, y - 5, 1, 1, white),
+  },
+  bucket: {
+    left: hanging, right: hanging,
+    item: (l, x, y) => l.line([[x - 5, y + 4], [x - 4, y - 1], [x + 3, y - 1], [x + 4, y + 4]], 1, black).rect(x - 6, y + 3, 12, 2, accent).rect(x - 5, y + 5, 10, 4, steel).rect(x - 4, y + 9, 8, 3, steel),
+  },
+  can: {
+    left: (x, y) => [[x, y], [x - 4, y + 8], [x - 1, y + 3]], right: hanging,
+    item: (l, x, y) => l.rect(x - 4, y - 12, 8, 13, accent).rect(x - 3, y - 14, 6, 2, steel).rect(x - 4, y - 11, 8, 1, white).rect(x, y - 9, 2, 3, gold).rect(x - 2, y - 7, 3, 2, gold).rect(x - 2, y - 5, 2, 3, gold),
+  },
+  kettle: {
+    left: hanging, right: hanging,
+    item: (l, x, y) => l.line([[x - 3, y + 3], [x - 3, y - 2], [x + 3, y - 2], [x + 3, y + 3]], 1.9, steel).ellipse(x, y + 7, 5.4, 4.8, black).rect(x - 5, y + 6, 11, 2, accent),
+  },
+  cup: {
+    left: (x, y) => [[x, y], [x - 6, y + 2], [x - 5, y - 5]], right: hanging,
+    item: (l, x, y) => l.rect(x - 4, y - 14, 8, 6, gold).rect(x - 3, y - 8, 6, 2, gold).rect(x - 6, y - 13, 2, 4, gold).rect(x + 4, y - 13, 2, 4, gold).rect(x - 1, y - 6, 2, 3, gold).rect(x - 3, y - 3, 6, 2, black).rect(x - 2, y - 13, 1, 4, white),
+  },
 }
 
 /** Arm poses that hold something, which can be won. The others are just poses. */
-export const HELD = ['bells', 'shaker', 'phone', 'bar']
+export const HELD = ['bells', 'shaker', 'phone', 'bar', 'clipboard', 'finger', 'bucket', 'can', 'kettle', 'cup']
 
 export interface Body { top: number; build: Build; shoulder: number; torso: Layer }
 /** Drawn partly `behind` the body and partly in `front` of it. */
@@ -222,6 +270,18 @@ const EXTRA: Record<string, (behind: Layer, front: Layer, body: Body) => unknown
   tail: b => b.line([[36, 41], [46, 46]], 4, accent).ellipse(50, 43, 5, 7, accent),
   watch: (_, f, { top }) => f.line([[26, top], [31, top + 7]], 1, black).mirror().ellipse(MIDDLE, top + 11, 4.2, 4.2, white)
     .rect(31, top + 6, 2, 1, black).rect(31, top + 8, 1, 4, black).rect(31, top + 11, 3, 1, red),
+  chains(_, f, { top }) {
+    f.line([[24, top + 1], [31.5, top + 8], [25, top + 16]], 2.6, steel).mirror()
+    for (let y = top; y < top + 18; y++) for (let x = 0; x < SIZE; x++) if (f.get(x, y) && (y - top) % 4 === 0) f.set(x, y, black)
+  },
+  apron: (_, f, { top }) => f.line([[27, top], [27, top + 5]], 1.2, black).mirror().rect(26, top + 4, 12, 9, accent).rect(23, top + 12, 18, 13, accent)
+    .rect(23, top + 12, 18, 1, black).rect(28, top + 16, 8, 1, black).rect(28, top + 17, 8, 4, white),
+  ring: (_, f, { top }) => f.ellipse(MIDDLE, top + 17, 15.5, 4.6, gold).ellipse(MIDDLE, top + 15.4, 10, 2.2, white).ellipse(MIDDLE, top + 11, 4.6, 4.4, gold)
+    .rect(29, top + 9, 1, 2, black).rect(34, top + 9, 1, 2, black).rect(30, top + 12, 4, 2, red),
+  goldbelt(_, f, { top, torso }) {
+    for (let y = top + 13; y < top + 17; y++) for (let x = 0; x < SIZE; x++) if (torso.get(x, y)) f.set(x, y, black)
+    f.ellipse(MIDDLE, top + 14.6, 6, 4.4, gold).rect(30, top + 13, 4, 4, red).rect(31, top + 14, 1, 1, white).rect(22, top + 13, 3, 4, gold).rect(39, top + 13, 3, 4, gold)
+  },
 }
 
 export const PARTS = {

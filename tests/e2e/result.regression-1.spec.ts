@@ -15,7 +15,7 @@ test('an exercise or workout with a long word in its name fits a phone', async (
     const response = await route.fetch()
     const view = await response.json() as GameView
     Object.assign(view.fight!.setup, { bossId: 'ghost', weak: { type: 'exercise', templateId: 'long', title }, goal: { type: 'sets', need: 4 } })
-    Object.assign(view.fight!, { hint: `To win: 4 sets of ${title}.`, line: `I miss ${title}.` })
+    Object.assign(view.fight!, { name, hint: `To win: 4 sets of ${title}.`, line: `I miss ${title}.` })
     for (const f of [...view.replay, ...view.trophies, ...(view.lastFight ? [view.lastFight] : [])]) {
       Object.assign(f, { name, finisherTitle: title, finisher: { title, kg: 100, reps: 8, seconds: null } })
     }

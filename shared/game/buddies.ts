@@ -2,8 +2,8 @@ import { hashSeed } from './bosses'
 import { RULES } from './rules'
 import type { FightSetup, WeekScore } from './types'
 
-/** One of the boss's gym buddies. `number` counts from 1 within the week. */
-export interface Buddy { number: number; name: string; seed: number }
+/** One of the boss's gym buddies. `number` counts from 1 within the week, and `gym` is where he trains. */
+export interface Buddy { number: number; name: string; seed: number; gym: number }
 export interface BuddiesView {
   /** Those who fell this week, oldest first. */
   beaten: (Buddy & { day: string })[]
@@ -18,6 +18,16 @@ export const BUDDY_NAMES = [
   'Towel Tony', 'Two Towels Gary', 'Mirror Mike', 'Chalky Charlie', 'One More Rep Rob', 'Long Rest Lenny', 'Barbell Barry', 'Clive the Collar',
   'No Spotter Nigel', 'Sweatband Sven', 'Rack Hog Roger', 'Deadlift Derek', 'Kettlebell Keith', 'Foam Roller Frank', 'Locker Room Lou', 'Treadmill Terry',
   'Grunting Graham', 'Wrist Strap Walt', 'Playlist Paulo', 'Plate Stack Stan', 'Banana Ben', 'Warm-up Wes', 'Bench Hog Hugo', 'Selfie Sergio',
+]
+/** Who trains in each gym. */
+export const CROWDS = [
+  BUDDY_NAMES,
+  ['Low Beam Liam', 'Puddle Paul', 'Boiler Bill', 'Fuse Box Fred', 'Washing Line Wayne', 'Spider Web Webster', 'Stairwell Stu', 'Mildew Miles', 'Extension Lead Ed', 'Echo Eddie'],
+  ['Buffet Bernard', 'Do Not Disturb Dom', 'Lost Key Card Lars', 'Room Service Ross', 'Minibar Mick', 'Jet Lag Jack', 'Late Checkout Luke', 'Free Soap Francis', 'Lobby Leonard', 'Conference Clive'],
+  ['Night Shift Nick', 'Three A.M. Theo', 'Free Trial Tristan', 'Guest Pass Gus', 'Podcast Pete', 'Headphones Hank', 'Energy Drink Drew', 'Forgot My PIN Finn', 'Vending Machine Vince', 'Parking Permit Percy'],
+  ['Rusty Russell', 'Chalk Cloud Chuck', 'Old School Oscar', 'Smelling Salts Saul', 'Anvil Alan', 'Cast Iron Cal', 'Slow Rep Silas', 'Farmer Walk Frazer', 'Strongman Stig', 'Wrist Roller Rolf'],
+  ['Flip-flop Felix', 'Volleyball Val', 'Sandy Andy', 'Lifeguard Leo', 'Coconut Colm', 'Low Tide Lloyd', 'Snorkel Seb', 'Ice Cream Van Ivan', 'Factor Fifty Phil', 'Deckchair Dirk'],
+  ['Encore Enzo', 'Confetti Conrad', 'Front Row Fabio', 'Spotlight Scott', 'Walk-on Music Marvin', 'Backflip Bruno', 'Slow Motion Moe', 'Souvenir Cup Cyril', 'Fog Machine Floyd', 'VIP Vernon'],
 ]
 
 export const BUDDY_LINES = {
@@ -56,8 +66,8 @@ export const BUDDY_LINES = {
 /** Decides a lifter's buddies for one week, whoever the boss is. */
 export const buddySeedFor = (seedKey: string, weekStart: string) => hashSeed(`${seedKey}${weekStart}buddies`)
 
-export const buddyAt = (seed: number, number: number): Buddy =>
-  ({ number, name: BUDDY_NAMES[(seed + number) % BUDDY_NAMES.length]!, seed: hashSeed(`${seed} ${number}`) })
+export const buddyAt = (seed: number, number: number, gym = 0): Buddy =>
+  ({ number, name: CROWDS[gym]![(seed + number) % CROWDS[gym]!.length]!, seed: hashSeed(`${seed} ${number}`), gym })
 
 /** Three quarters of a usual workout. The daily set limit already says what is usual. */
 export function buddyHealth({ bossId, setLimit, facts }: FightSetup, recovery: boolean): number {
@@ -67,7 +77,7 @@ export function buddyHealth({ bossId, setLimit, facts }: FightSetup, recovery: b
 }
 
 /** Every workout hits a buddy with its full damage. At most one falls each day, and what is left over is lost. */
-export function buddiesFor(setup: FightSetup, score: WeekScore, { recovery, seed, bossWon }: { recovery: boolean; seed: number; bossWon: boolean }): BuddiesView {
+export function buddiesFor(setup: FightSetup, score: WeekScore, { recovery, seed, bossWon, gym = 0 }: { recovery: boolean; seed: number; bossWon: boolean; gym?: number }): BuddiesView {
   const health = buddyHealth(setup, recovery)
   const trained = score.days.filter(d => d.full > 0)
   const beaten: BuddiesView['beaten'] = []
@@ -75,14 +85,14 @@ export function buddiesFor(setup: FightSetup, score: WeekScore, { recovery, seed
   for (const { day, full } of trained) {
     healthLeft -= full
     if (healthLeft > 0) continue
-    beaten.push({ ...buddyAt(seed, beaten.length + 1), day })
+    beaten.push({ ...buddyAt(seed, beaten.length + 1, gym), day })
     healthLeft = health
   }
 
   const say = (moment: keyof typeof BUDDY_LINES, buddy: Buddy) => BUDDY_LINES[moment][buddy.seed % BUDDY_LINES[moment].length]!
   const last = beaten.at(-1)
   const fellToday = last !== undefined && last.day === score.days.at(-1)?.day
-  const next = buddyAt(seed, beaten.length + 1)
+  const next = buddyAt(seed, beaten.length + 1, gym)
   const sets = Math.ceil(healthLeft / RULES.set)
   return {
     beaten,

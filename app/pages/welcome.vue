@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { buildBoss } from '#shared/art/look'
-import { bossName } from '#shared/game/bosses'
+import { buildFoe } from '#shared/art/look'
 import { partName } from '#shared/game/rewards'
 import type { PastFight } from '#shared/game/view'
 
@@ -24,10 +23,10 @@ const tooNew = (replay: PastFight[]) => replay.every(f => f.bossId === 'gymtimid
         <ReplayList :fights="game.replay" :keep="game.fighter.loot[0] ? partName(game.fighter.loot[0].slot, game.fighter.loot[0].part) : null" />
       </section>
       <section class="panel on-card flex flex-wrap items-center gap-x-6 gap-y-3" aria-labelledby="now">
-        <FigureSprite :figure="buildBoss(fight.setup.bossId, fight.setup.seed)" label="" aria-hidden="true" class="w-32 bg-wall sm:w-48" />
+        <FigureSprite :figure="buildFoe({ ...fight.setup, owner: fight.owner })" :style="gymStyle(fight.gym)" label="" aria-hidden="true" class="w-32 bg-wall sm:w-48" />
         <div class="grid gap-3">
           <p>Now fighting</p>
-          <h2 id="now" class="text-4xl">{{ bossName(fight.setup) }}</h2>
+          <h2 id="now" class="text-4xl">{{ fight.name }}</h2>
           <p class="max-w-prose">{{ fight.line }}</p>
           <NuxtLink to="/fight" class="button button-main justify-self-start">Fight</NuxtLink>
         </div>

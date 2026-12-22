@@ -81,6 +81,27 @@ test('the boss can be swapped once', async ({ page, app }) => {
   await expect(page.getByRole('button', { name: 'Swap boss' })).toHaveCount(0)
 })
 
+test('the tour shows the way, and the owner of a gym stands at its end', async ({ page, app }) => {
+  await play(page, app, 'tourist')
+  await openFight(page)
+  await expect(page.getByText('Garage gym', { exact: true }).first()).toBeVisible()
+  const stops = page.getByRole('listitem').filter({ hasText: /wins?, / })
+  await expect(stops).toHaveCount(0)
+  await page.getByText('See every stop').click()
+  await expect(stops).toHaveCount(7)
+  await expect(stops.first()).toHaveText('Garage gym0 of 1 win, Regular')
+  await expect(stops.last()).toHaveText('Arena40 wins, Gym Legend')
+
+  await answer(page, (view) => {
+    Object.assign(view.fight!, { name: 'Damp Dennis', gym: 1, owner: 1, clears: true })
+    view.fighter.wins = 2
+  })
+  await openFight(page, 'Damp Dennis')
+  await expect(page.getByText(`Owner of the basement gym. Fights like ${DODGER}.`)).toBeVisible()
+  await expect(page.getByText('Beat Damp Dennis and you’ve cleared the basement gym.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Swap his weak spot' })).toBeEnabled()
+})
+
 test('Recovery week halves the health, and can be given back', async ({ page, app }) => {
   await play(page, app, 'recovers')
   await openFight(page)
@@ -165,7 +186,7 @@ test('someone without workouts meets the Gymtimidator, can win, and dresses thei
   const trophies = page.getByRole('list', { name: 'Trophies' }).getByRole('listitem')
   await expect(trophies).toHaveCount(1)
   await expect(trophies).not.toContainText('replayed')
-  await expect(page.getByText('2 more wins')).toBeVisible()
+  await expect(page.getByText('2 more wins to Spotter')).toBeVisible()
   await trophies.getByRole('button', { name: 'Take off' }).click()
   await expect(fighter(page)).toHaveAccessibleName('Your fighter')
   expect(await picture(page)).toBe(bare)
@@ -175,7 +196,7 @@ test('a boss who came early can be swapped and rested before his week', async ({
   await play(page, app, 'early')
   await answer(page, (view) => {
     view.beaten = { ...view.fight!, won: true, canSwap: false, line: 'Fine.' }
-    view.fight = { ...view.fight!, startsOn: '2030-01-07', canSwap: true, setup: { ...view.fight!.setup, bossId: 'benchula', seed: 7 } }
+    view.fight = { ...view.fight!, name: 'Count Benchula', startsOn: '2030-01-07', canSwap: true, setup: { ...view.fight!.setup, bossId: 'benchula', seed: 7 } }
   })
   await openFight(page, 'Count Benchula')
   await expect(page.getByText('Starts Monday')).toBeVisible()

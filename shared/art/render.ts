@@ -7,6 +7,7 @@ export type Pose = 'ready' | 'hit' | 'defeated'
 
 const { skin, top: cloth, white, black, steel, skinLine, bottoms, accent, topLine } = ROLE
 const TORSO = 18
+const FLOWER = ['.x......', 'xxx.....', '.x......']
 
 /** The first `share` of a path. */
 function part(path: Point[], share: number): Point[] {
@@ -61,7 +62,9 @@ export function drawLayers({ parts: s }: Pick<Figure, 'parts'>, bob: 0 | 1 = 0, 
     if (wear.tights) pants.line(part(leg, 0.98), build.leg + 0.6, black)
     pants.line(part(leg, wear.length), Math.max(4.4, build.leg + 1.6), bottoms)
     if (wear.cuff) pants.rect(hip - 4, 54, 6, 2, accent)
+    if (wear.warmers) for (let y = 48; y < 55; y++) pants.rect(hip - build.leg / 2 - 2, y, build.leg + 3, 1, y % 3 ? accent : white)
     pants.mirror()
+    if (wear.flowers) for (let y = 41; y < 58; y++) for (let x = 0; x < SIZE; x++) if (pants.get(x, y) && FLOWER[y % 6]?.[(x + (y % 12 < 6 ? 0 : 4)) % 8] === 'x') pants.set(x, y, y % 6 === 1 && (x + (y % 12 < 6 ? 0 : 4)) % 8 === 1 ? accent : white)
     if (wear.stripes) for (let y = 42; y < 58; y++) for (let x = 0; x < SIZE; x += 3) if (pants.get(x, y)) pants.set(x, y, white)
     PARTS.shoes[s.shoes]!(shoes, Math.round(hip - 1))
     shoes.mirror()
@@ -91,6 +94,11 @@ export function drawLayers({ parts: s }: Pick<Figure, 'parts'>, bob: 0 | 1 = 0, 
   if (s.top === 'hoodie') {
     torso.rect(26, chest + 12, 12, 1, topLine).rect(25, chest + 13, 1, 3, topLine).rect(38, chest + 13, 1, 3, topLine)
       .rect(29, chest + 1, 1, 5, white).rect(34, chest + 1, 1, 5, white)
+  }
+  if (s.top === 'robe') {
+    torso.profile(chest + TORSO, 9, t => build.width(1) + 0.5 + t * 2, cloth)
+    for (let y = 0; y < 11; y++) for (const side of [-1, 1]) torso.set(MIDDLE + side * Math.max(0.5, 4.9 - y * 0.42), chest + y, white)
+    torso.rect(32, chest + 14, 1, 13, topLine).rect(MIDDLE - build.width(0.7), chest + 12, build.width(0.7) * 2 + 1, 2, accent).rect(34, chest + 14, 2, 5, accent)
   }
   const extraFront = add('extra')
 

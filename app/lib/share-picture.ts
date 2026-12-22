@@ -1,6 +1,8 @@
 import type { Figure } from '#shared/art/look'
-import { buildBoss } from '#shared/art/look'
+import { buildFoe } from '#shared/art/look'
 import { type Pose, renderFigure, SIZE } from '#shared/art/render'
+import { FLOORS, renderRoom, ROOM } from '#shared/art/rooms'
+import { GYMS } from '#shared/game/gyms'
 import { shortName, type Unit } from '#shared/game/lines'
 import { critText, type PastFight } from '#shared/game/view'
 import { dayLabel } from '../utils/dates'
@@ -10,16 +12,17 @@ const WRITTEN_WEIGHT = /(\d+\s*[x×]\s*)?\d+([.,]\d+)?(\s*[-–]\s*\d+([.,]\d+)?
 const withoutWeights = (text: string) => text.replace(WRITTEN_WEIGHT, '').replace(/\s+/g, ' ').trim()
 
 /** The words on the picture. The first line is the headline. */
-export function sharePictureText({ bossId, name, weekStart, won, replayed, finisherTitle, finisher }: PastFight, title: string, { weights, unit, buddies = 0 }: { weights: boolean; unit: Unit; buddies?: number }): string[] {
+export function sharePictureText({ bossId, name, weekStart, won, replayed, finisherTitle, finisher, gym, owner, clears }: PastFight, title: string, { weights, unit, buddies = 0 }: { weights: boolean; unit: Unit; buddies?: number }): string[] {
   const clean = weights ? (text: string) => text : withoutWeights
   // the lifter is the one speaking here
-  const boss = bossId === 'past' ? 'Past Me' : clean(name)
+  const me = bossId === 'past' && owner === null
+  const boss = me ? 'Past Me' : clean(name)
   const week = `Week of ${dayLabel(weekStart)}${replayed ? ', replayed' : ''}`
-  const fallen = `${buddies === 1 ? 'one' : buddies} of ${bossId === 'past' ? 'my' : 'his'} gym buddies`
+  const fallen = `${buddies === 1 ? 'one' : buddies} of ${me ? 'my' : 'his'} gym buddies`
   if (!won) return [`${boss} got away`, ...(buddies ? [`But I beat ${fallen}`] : []), week, 'There is always another Monday.']
   const workout = clean(finisherTitle ?? '')
   const crit = finisher && (weights ? critText(finisher, unit) : withoutWeights(shortName(finisher.title)))
-  return [`I beat ${boss}`, ...(buddies ? [`And ${fallen}`] : []), week, ...(workout ? [`Finished with ${workout}`] : []), ...(crit ? [`Critical hit: ${crit}`] : []), `Title: ${title}`]
+  return [`I beat ${boss}`, ...(clears ? [`Cleared the ${GYMS[gym]!.name}`] : []), ...(buddies ? [`And ${fallen}`] : []), week, ...(workout ? [`Finished with ${workout}`] : []), ...(crit ? [`Critical hit: ${crit}`] : []), `Title: ${title}`]
 }
 
 export const PICTURE = { width: 1080, height: 1350 }
@@ -44,6 +47,17 @@ function cut(c: Context, text: string, width: number): string {
   let shown = text
   while (c.measureText(shown).width > width) shown = `${shown.replace(/…$/, '').slice(0, -1).trimEnd()}…`
   return shown
+}
+
+/** The gym's wall, filled from the floor up. */
+function drawRoom(c: Context, gym: number, top: number, bottom: number) {
+  const room = document.createElement('canvas')
+  room.width = ROOM.width
+  room.height = ROOM.height
+  room.getContext('2d')!.putImageData(new ImageData(renderRoom(gym), ROOM.width, ROOM.height), 0, 0)
+  const scale = Math.max(W / ROOM.width, (bottom - top) / ROOM.height)
+  const [width, height] = [W / scale, (bottom - top) / scale]
+  c.drawImage(room, (ROOM.width - width) / 2, ROOM.height - height, width, height, 0, top, W, bottom - top)
 }
 
 function drawFigure(c: Context, figure: Figure, pose: Pose, x: number, bottom: number, size: number) {
@@ -96,15 +110,11 @@ export async function drawSharePicture(canvas: HTMLCanvasElement, fight: PastFig
   }
 
   const wallTop = y + 36
-  c.fillStyle = '#d5dcde'
-  c.fillRect(0, wallTop, W, H - wallTop)
-  c.fillStyle = '#c5ccce'
-  for (let line = FLOOR_TOP - 90; line > wallTop; line -= 90) c.fillRect(0, line, W, 4)
-  for (let line = 88; line < W; line += 90) c.fillRect(line, wallTop, 4, H - wallTop)
-  c.fillStyle = '#2a2d30'
+  drawRoom(c, fight.gym, wallTop, FLOOR_TOP)
+  c.fillStyle = FLOORS[fight.gym]!
   c.fillRect(0, FLOOR_TOP, W, H - FLOOR_TOP)
 
-  const boss = buildBoss(fight.bossId, fight.seed)
+  const boss = buildFoe(fight)
   if (fight.won) {
     drawFigure(c, boss, 'defeated', 424, 1140, 640)
     drawFigure(c, fighter, 'ready', -100, 1160, 704)

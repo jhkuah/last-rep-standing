@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBoss, type Colours, type Figure, rollColours, type Slot } from '../../shared/art/look'
-import { PARTS } from '../../shared/art/parts'
+import { GLASSES, PARTS } from '../../shared/art/parts'
 import { drawLayers, renderFigure, SIZE } from '../../shared/art/render'
 import type { BossId } from '../../shared/game/types'
 
@@ -73,7 +73,8 @@ describe('drawing', () => {
 
   it('keeps the eyes free of every hat, hair and face shape', () => {
     const covered: string[] = []
-    for (const hat of Object.keys(PARTS.hat)) for (const hair of Object.keys(PARTS.hair)) for (const head of Object.keys(PARTS.head)) for (const eyes of ['calm', 'wide', 'angry', 'sleepy']) {
+    // sunglasses are worn on the eyes, that is what they are for
+    for (const hat of Object.keys(PARTS.hat).filter(h => h !== GLASSES)) for (const hair of Object.keys(PARTS.hair)) for (const head of Object.keys(PARTS.head)) for (const eyes of ['calm', 'wide', 'angry', 'sleepy']) {
       const layers = drawLayers(with_({ hat, hair, head, eyes }))
       const at = layers.findIndex(l => l.slot === 'eyes')
       const above = layers.slice(at + 1)

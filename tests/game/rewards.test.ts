@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBoss, rollColours } from '../../shared/art/look'
+import { buildBoss, buildOwner, OWNER_PRIZE, rollColours } from '../../shared/art/look'
 import { type LootPart, pickLoot, titleFor } from '../../shared/game/rewards'
 import type { BossId, FightSetup } from '../../shared/game/types'
 
@@ -66,6 +66,17 @@ describe('later wins', () => {
   it('do not always give the same slot', () => {
     const owned = [pickLoot(setup('past', 1), [])]
     expect(new Set(Array.from({ length: 40 }, (_, i) => pickLoot(setup('past', i * 31), owned).slot)).size).toBeGreaterThan(2)
+  })
+})
+
+describe('beating the owner of a gym', () => {
+  it.each([1, 2, 3, 4, 5, 6])('gives the one thing only he has: gym %i', (gym) => {
+    const [slot, part] = OWNER_PRIZE[gym]!
+    const loot = pickLoot(setup('dodger', 4), [], gym)
+    expect(loot).toEqual({ weekStart: '2026-12-21', bossId: 'dodger', buddy: 0, slot, part, print: slot === 'top' ? 'plain' : null, colours: buildOwner(gym).colours })
+  })
+  it('does not use up the part the boss he fights like is known for', () => {
+    expect(pickLoot(setup('dodger', 9), [pickLoot(setup('dodger', 4), [], 1)])).toMatchObject({ slot: 'bottoms', part: 'split' })
   })
 })
 

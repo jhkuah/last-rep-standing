@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { GEAR_SLOTS, PARTS } from '../../shared/art/parts'
 import { createFight } from '../../shared/game/bosses'
 import { addDays, weekStartOf } from '../../shared/game/calendar'
+import { OWNER_LINES } from '../../shared/game/gyms'
 import { DEMO_ZONE, demoReplays, demoSession, demoWorkouts } from '../../shared/game/demo'
 import { LINES } from '../../shared/game/lines'
 import { partName } from '../../shared/game/rewards'
@@ -22,7 +23,7 @@ const tue = workout('2026-12-22T18:00', [bench(13), squat(5)])
 const thu = workout('2026-12-24T18:00', [row(17), bench(1, 9)])
 const sat = workout('2026-12-26T11:00', [squat(8), row(9)])
 const view = (workouts: GameWorkout[], now: string, over: Partial<FightSetup> = {}, opts: Partial<Parameters<typeof toFightView>[2]> = {}) =>
-  toFightView({ ...legs, ...over }, [...before, ...workouts], { recovery: false, now: new Date(at(now)), unit: 'kg', swapped: false, wonAt: null, recoveryFrom: null, ...opts })
+  toFightView({ ...legs, ...over }, [...before, ...workouts], { recovery: false, now: new Date(at(now)), unit: 'kg', swapped: false, wonAt: null, recoveryFrom: null, wins: 0, ...opts })
 
 describe('days left', () => {
   it('includes today', () => {
@@ -94,7 +95,7 @@ describe('hint, followed to the letter', () => {
     const dayOf = (offset: number) => addDays(legs.weekStart, offset)
     const session = (offset: number, weak: number, other: number, hour: string) => workout(`${dayOf(offset)}T${hour}`, [...(weak ? [squat(weak)] : []), ...(other ? [row(other)] : [])])
     const logged = c.trainsToday || c.today > 0 ? [session(c.trainsToday ? c.today : 0, c.weak, c.other + 1, '08:00')] : []
-    const options = { recovery: false, unit: 'kg', swapped: false, wonAt: null, recoveryFrom: null } as const
+    const options = { recovery: false, unit: 'kg', swapped: false, wonAt: null, recoveryFrom: null, wins: 0 } as const
     const { hint } = toFightView(setup, [...before, ...logged], { ...options, now: new Date(at(`${dayOf(c.today)}T12:00`)) })
     const follow = (weak: number, other: number) => {
       const extra: GameWorkout[] = []
@@ -159,21 +160,47 @@ describe('swapping', () => {
   })
 })
 
+describe('the place of a fight', () => {
+  const placed = (wins: number, over: Partial<FightSetup> = {}, opts = {}) => view([], '2026-12-21T08:00', over, { wins, ...opts })
+  it('is the gym that many wins lead to', () => {
+    expect(placed(0)).toMatchObject({ gym: 0, owner: null, clears: true, name: 'The Leg Day Dodger' })
+    expect(placed(4)).toMatchObject({ gym: 2, owner: null, clears: false, name: 'The Leg Day Dodger' })
+  })
+  it('has the owner in the way of the win that clears it, as strong as any boss', () => {
+    const owner = placed(5)
+    const { score, hint, daysLeft, canSwap } = placed(4)
+    expect(owner).toMatchObject({ gym: 2, owner: 2, clears: true, name: 'Manager Marcel', score, hint, daysLeft, canSwap })
+    expect(OWNER_LINES[2]!.ready).toContain(owner.line)
+    expect(LINES.dodger.ready).not.toContain(owner.line)
+  })
+  it('gives him words for every moment', () => {
+    const said = (workouts: GameWorkout[], now: string, opts = {}) => view(workouts, now, {}, { wins: 5, ...opts }).line
+    expect(OWNER_LINES[2]!.hit).toContain(said([tue], '2026-12-22T21:00'))
+    expect(OWNER_LINES[2]!.escaped).toContain(said([tue], '2026-12-28T06:00'))
+    expect(OWNER_LINES[2]!.defeated).toContain(said([tue], '2026-12-22T21:00', { wonAt: new Date(at('2026-12-22T21:00')) }))
+  })
+  it('stays with a fight that is over, and replayed weeks are only practice', () => {
+    const score = scoreWeek(legs, [...before, tue], { recovery: false, now: new Date(at('2026-12-28T00:00')) })
+    expect(toPastFight(legs, score, { won: true, replayed: false, wins: 2 })).toMatchObject({ gym: 1, owner: 1, clears: true, name: 'Damp Dennis', bossId: 'dodger' })
+    expect(toPastFight(legs, score, { won: true, replayed: true, wins: 2 })).toMatchObject({ gym: 0, owner: null, clears: false, name: 'The Leg Day Dodger' })
+  })
+})
+
 describe('toPastFight', () => {
   it('names the winning workout and its best moment', () => {
     const heavy = workout('2026-12-26T11:00', [squat(8), row(9), bench(1, 10)])
     const all = [...before, tue, thu, heavy]
     const score = scoreWeek(legs, all, { recovery: false, now: new Date(at('2026-12-28T00:00')) })
-    expect(toPastFight(legs, score, { won: true, replayed: false })).toEqual({
-      weekStart: '2026-12-21', bossId: 'dodger', name: 'The Leg Day Dodger', seed: 1, won: true, replayed: false,
+    expect(toPastFight(legs, score, { won: true, replayed: false, wins: 0 })).toEqual({
+      weekStart: '2026-12-21', bossId: 'dodger', name: 'The Leg Day Dodger', seed: 1, won: true, replayed: false, gym: 0, owner: null, clears: true,
       finisherTitle: heavy.title, finisher: { title: 'Bench Press', kg: 80, reps: 10, seconds: null },
     })
   })
   it('has no winning workout after an escape', () => {
     const late = scoreWeek(legs, [...before, tue, thu, sat], { recovery: false, now: new Date(at('2026-12-28T00:00')) })
-    expect(toPastFight(legs, late, { won: false, replayed: false })).toMatchObject({ won: false, finisherTitle: null, finisher: null })
+    expect(toPastFight(legs, late, { won: false, replayed: false, wins: 4 })).toMatchObject({ won: false, finisherTitle: null, finisher: null })
     const score = scoreWeek(legs, [...before, tue], { recovery: false, now: new Date(at('2026-12-28T00:00')) })
-    expect(toPastFight(legs, score, { won: false, replayed: true })).toMatchObject({ won: false, replayed: true, finisherTitle: null, finisher: null })
+    expect(toPastFight(legs, score, { won: false, replayed: true, wins: 4 })).toMatchObject({ won: false, replayed: true, finisherTitle: null, finisher: null })
   })
 })
 

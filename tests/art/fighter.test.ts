@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EXCLUSIVE, rollColours } from '../../shared/art/look'
-import { GEAR_SLOTS, PARTS } from '../../shared/art/parts'
+import { GEAR_SLOTS, GLASSES, PARTS } from '../../shared/art/parts'
 import { drawLayers, renderFigure, SIZE } from '../../shared/art/render'
 import { dress, fighterFigure, LOOK_CHOICES, type LootPart, startingLook, validLook } from '../../shared/game/rewards'
 import type { BossId } from '../../shared/game/types'
@@ -70,7 +70,7 @@ describe('dress', () => {
       }
       const layers = drawLayers(figure)
       const eyes = layers.findIndex(l => l.slot === 'eyes')
-      if (layers[eyes]!.pixels.some((role, i) => (role === 4 || role === 5) && layers.slice(eyes + 1).some(l => l.pixels[i]))) problems.push(`${gear.part} covers the eyes`)
+      if (layers[eyes]!.pixels.some((role, i) => (role === 4 || role === 5) && layers.slice(eyes + 1).some(l => l.pixels[i])) !== (gear.part === GLASSES)) problems.push(`${gear.part} covers the eyes, or is glasses that do not`)
     }
     expect(problems).toEqual([])
   })

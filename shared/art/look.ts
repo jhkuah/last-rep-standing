@@ -13,10 +13,11 @@ const SNOW = '#e8f0f5'
 export const SKIN_TONES = ['#f6d3bd', '#eab998', '#d79c72', '#b97a4e', '#8f5a38', '#65402b', '#4a2f22']
 export const HAIR_TONES = ['#1d1a1e', '#33241d', '#5a3825', '#8a5a30', '#c99a4b', '#b4532a', '#9b9a9c', '#2a2230']
 
-/** Parts that belong to one boss. No one else rolls them. */
+/** Parts that belong to one boss, the owner of a gym or a dare. No one else rolls them. */
 export const EXCLUSIVE: Partial<Record<Slot, string[]>> = {
-  build: ['topheavy'], mouth: ['fangs'], beard: ['long'], hair: ['peak'], hat: ['nightcap', 'platypus'], top: ['fur'],
-  bottoms: ['pyjama', 'wisp'], shoes: ['furboots'], extra: ['cape', 'tail', 'watch'],
+  build: ['topheavy'], mouth: ['fangs'], beard: ['long'], hair: ['peak'], hat: ['nightcap', 'platypus', 'crown', 'shades', 'torch', 'shower'], top: ['fur', 'robe'],
+  bottoms: ['pyjama', 'wisp', 'board', 'warmers'], shoes: ['furboots', 'wellies', 'bunny', 'flippers'], extra: ['cape', 'tail', 'watch', 'chains', 'apron', 'ring', 'goldbelt'],
+  arms: ['clipboard', 'finger', 'bucket', 'can', 'kettle', 'cup'],
 }
 /** What each boss may wear. Slots left out can be anything that is not exclusive. */
 const WARDROBE: Record<BossId, Partial<Record<Slot, string[]>>> = {
@@ -101,15 +102,61 @@ export function rollColours(seed: number, bossId: BossId | null, chosen?: Pick<C
   return { skin, hair, top, bottoms, accent }
 }
 
+/** The one thing each owner leaves, by his gym. Together they dress a fighter from head to toe. */
+export const OWNER_PRIZE: Record<number, [slot: GearSlot, part: string]> = {
+  1: ['shoes', 'wellies'], 2: ['top', 'robe'], 3: ['arms', 'clipboard'], 4: ['extra', 'chains'], 5: ['bottoms', 'board'], 6: ['hat', 'crown'],
+}
+/** Owners always look the same, so everyone knows them again when they are still there next week. */
+const OWNERS: Record<number, Omit<Figure, 'gear'>> = {
+  1: {
+    parts: { build: 'dad', head: 'round', hair: 'buzz', hat: 'beanie', eyes: 'sleepy', mouth: 'flat', beard: 'stubble', top: 'longsleeve', print: 'plain', bottoms: 'long', shoes: 'wellies', arms: 'hips', extra: 'none' },
+    colours: { skin: '#eab998', hair: '#5a3825', top: '#2f6f5e', bottoms: '#8c8a4c', accent: '#e2b21c' },
+  },
+  2: {
+    parts: { build: 'lean', head: 'long', hair: 'quiff', hat: 'none', eyes: 'squint', mouth: 'smirk', beard: 'moustache', top: 'robe', print: 'plain', bottoms: 'long', shoes: 'slides', arms: 'hang', extra: 'none' },
+    colours: { skin: '#d79c72', hair: '#1d1a1e', top: '#8e2446', bottoms: '#2c3f73', accent: '#d9a520' },
+  },
+  3: {
+    parts: { build: 'average', head: 'chin', hair: 'crew', hat: 'none', eyes: 'wide', mouth: 'grin', beard: 'goatee', top: 'tee', print: 'stripe', bottoms: 'long', shoes: 'runners', arms: 'clipboard', extra: 'none' },
+    colours: { skin: '#b97a4e', hair: '#2a2230', top: '#6a35c9', bottoms: '#20242c', accent: '#f2c21a' },
+  },
+  4: {
+    parts: { build: 'tank', head: 'square', hair: 'buzz', hat: 'none', eyes: 'angry', mouth: 'flat', beard: 'full', top: 'none', print: 'plain', bottoms: 'joggers', shoes: 'flats', arms: 'hang', extra: 'chains' },
+    colours: { skin: '#f6d3bd', hair: '#9b9a9c', top: '#2b4a78', bottoms: '#9a2f22', accent: '#1f8a8a' },
+  },
+  5: {
+    parts: { build: 'jacked', head: 'square', hair: 'long', hat: 'none', eyes: 'shades', mouth: 'grin', beard: 'none', top: 'none', print: 'plain', bottoms: 'board', shoes: 'slides', arms: 'flex', extra: 'chain' },
+    colours: { skin: '#b97a4e', hair: '#c99a4b', top: '#1c5fc4', bottoms: '#e0407a', accent: '#f5d21c' },
+  },
+  6: {
+    parts: { build: 'jacked', head: 'chin', hair: 'crew', hat: 'crown', eyes: 'calm', mouth: 'smirk', beard: 'goatee', top: 'stringer', print: 'plain', bottoms: 'tights', shoes: 'hightops', arms: 'hips', extra: 'medal' },
+    colours: { skin: '#65402b', hair: '#1d1a1e', top: '#d02a3a', bottoms: '#f0ead8', accent: '#2f59d9' },
+  },
+}
+export const buildOwner = (gym: number): Figure => ({ ...OWNERS[gym]!, gear: {} })
+
+/** What the crowd of each gym wears. In the garage it can be anything. */
+const DRESS: Partial<Record<Slot, string[]>>[] = [
+  {},
+  { hat: ['beanie', 'none', 'headband'], top: ['hoodie', 'longsleeve'], bottoms: ['joggers', 'long'] },
+  { shoes: ['slides'], extra: ['towel', 'none'], hat: ['none', 'headband'], top: ['tee', 'tank'] },
+  { hat: ['phones', 'cap', 'backcap'], arms: ['phone', 'shaker', 'hang'], extra: ['bag', 'none'] },
+  { build: ['jacked', 'tank', 'dad'], hat: ['none', 'headband'], top: ['cutoff', 'stringer', 'none'], extra: ['belt', 'knees', 'chain'], shoes: ['flats', 'hightops'] },
+  { hat: ['none', 'cap', 'backcap'], eyes: ['shades', 'squint', 'calm'], top: ['none', 'tank'], bottoms: ['shorts', 'long'], shoes: ['slides', 'runners'], extra: ['none', 'towel', 'chain'] },
+  { hat: ['headband', 'phones', 'none'], mouth: ['grin', 'grit', 'smirk'], top: ['tank', 'stringer', 'cutoff'], print: ['gym', 'bolt', 'stripe'], extra: ['medal', 'belt'] },
+]
+
 /** The same boss and seed always give the same figure. */
 export const buildBoss = (bossId: BossId, seed: number) => roll(seed, bossId)
-/** A random gym guy. He wears nothing that belongs to a boss. */
-export const buildBuddy = (seed: number) => roll(seed, null)
+/** The one to beat: the owner of a gym, or else the boss. */
+export const buildFoe = ({ bossId, seed, owner }: { bossId: BossId; seed: number; owner: number | null }) => (owner === null ? buildBoss(bossId, seed) : buildOwner(owner))
+/** A random guy from that gym's crowd. He wears nothing that belongs to a boss. */
+export const buildBuddy = (seed: number, gym = 0) => roll(seed, null, DRESS[gym])
 
-function roll(seed: number, bossId: BossId | null): Figure {
+function roll(seed: number, bossId: BossId | null, wardrobe = bossId ? WARDROBE[bossId] : {}): Figure {
   const random = randomFrom(seed)
   const parts = Object.fromEntries(SLOTS.map((slot) => {
-    const options = (bossId && WARDROBE[bossId][slot]) ?? Object.keys(PARTS[slot]).filter(part => !EXCLUSIVE[slot]?.includes(part) && (bossId || !isPrize(slot, part)))
+    const options = wardrobe[slot] ?? Object.keys(PARTS[slot]).filter(part => !EXCLUSIVE[slot]?.includes(part) && (bossId || !isPrize(slot, part)))
     return [slot, options[Math.floor(random() * options.length)]!]
   })) as Record<Slot, string>
   return { parts, colours: rollColours(seed, bossId), gear: {} }

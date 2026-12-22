@@ -1,13 +1,14 @@
 import { and, eq, isNull, or } from 'drizzle-orm'
-import { type BossContext, bossName, canSwap, createFight, hashSeed } from '../../shared/game/bosses'
+import { type BossContext, canSwap, createFight, hashSeed } from '../../shared/game/bosses'
 import { buddiesFor, buddyAt, buddySeedFor } from '../../shared/game/buddies'
 import { addDays, localDay, weekEndsAt, weekStartOf } from '../../shared/game/calendar'
+import { placeAt, PRACTICE } from '../../shared/game/gyms'
 import { readWorkout } from '../../shared/game/read-hevy'
 import { dress, fighterFigure, type FighterLook, type LootPart, pickBuddyLoot, pickLoot, startingLook, titleFor } from '../../shared/game/rewards'
 import { RULES } from '../../shared/game/rules'
 import { scoreWeek } from '../../shared/game/score'
 import type { BossId, FightSetup, GameWorkout, MuscleGroup, TemplateInfo, WeekScore } from '../../shared/game/types'
-import { type GameView, type PastFight, toFightView, toPastFight } from '../../shared/game/view'
+import { foeName, type GameView, type PastFight, toFightView, toPastFight } from '../../shared/game/view'
 import type { Db, Queries } from '../db/client'
 import { fights, lifters, loot, templates, workouts } from '../db/schema'
 import type { Config } from './config'
@@ -65,14 +66,26 @@ function onStage(game: Game, now: Date) {
   return (fight?.wonAt && inWeek(game, addDays(thisWeek, 7))) || fight
 }
 
-const giveLoot = (tx: Queries, game: Game, fight: Fight) => keep(tx, game, pickLoot(fight.setup, game.loot.map(toLoot)))
+/** How many bosses had fallen before this one. It follows the order in which they fell, so a late win changes no fight that was won before it. */
+function winsBefore(game: Game, fight: Fight): number {
+  const { wonAt, weekStart } = fight
+  return game.fights.filter((f) => {
+    if (!f.wonAt || f.replayed || f === fight) return false
+    const later = wonAt ? f.wonAt.getTime() - wonAt.getTime() : 0
+    return later < 0 || (later === 0 && f.weekStart < weekStart)
+  }).length
+}
+/** Where a fight is and who stands there. */
+const placeOf = (game: Game, fight: Fight) => (fight.replayed ? PRACTICE : placeAt(winsBefore(game, fight)))
 
-const buddiesOf = (lifter: Lifter, { setup, recovery }: Fight, score: WeekScore, bossWon: boolean) =>
-  buddiesFor(setup, score, { recovery, bossWon, seed: buddySeedFor(lifter.id, setup.weekStart) })
+const giveLoot = (tx: Queries, game: Game, fight: Fight) => keep(tx, game, pickLoot(fight.setup, game.loot.map(toLoot), placeOf(game, fight).owner))
+
+const buddiesOf = (game: Game, fight: Fight, score: WeekScore, bossWon: boolean) =>
+  buddiesFor(fight.setup, score, { recovery: fight.recovery, bossWon, seed: buddySeedFor(game.lifter.id, fight.weekStart), gym: placeOf(game, fight).gym })
 
 /** One part for each buddy who fell, once. */
 async function giveBuddyLoot(tx: Queries, game: Game, fight: Fight, score: WeekScore) {
-  for (const buddy of buddiesOf(game.lifter, fight, score, score.won).beaten) {
+  for (const buddy of buddiesOf(game, fight, score, score.won).beaten) {
     if (game.loot.some(l => l.weekStart === fight.weekStart && l.buddy === buddy.number)) continue
     await keep(tx, game, pickBuddyLoot(fight.setup, buddy, game.loot.map(toLoot)))
   }
@@ -99,7 +112,7 @@ async function settle(tx: Queries, game: Game, fight: Fight, now: Date): Promise
   const change: Partial<Fight> = {}
   if (justWon) change.wonAt = fight.replayed ? new Date(over) : now
   if (score.won) {
-    const { finisherTitle, finisher } = toPastFight(setup, score, { won: true, replayed: fight.replayed })
+    const { finisherTitle, finisher } = toPastFight(setup, score, { won: true, replayed: fight.replayed, wins: 0 })
     change.result = { finisherTitle, finisher }
   }
   if (fight.replayed || now.getTime() >= over + LATE) change.closedAt = now
@@ -228,10 +241,14 @@ export async function setUnit({ db }: Deps, lifterId: string, unit: 'kg' | 'lb')
   await db.update(lifters).set({ unit }).where(eq(lifters.id, lifterId))
 }
 
-const toPast = ({ setup, wonAt, replayed, result }: Fight): PastFight => ({
-  weekStart: setup.weekStart, bossId: setup.bossId, name: bossName(setup), seed: setup.seed, won: wonAt !== null, replayed,
-  finisherTitle: result?.finisherTitle ?? null, finisher: result?.finisher ?? null,
-})
+function toPast(game: Game, fight: Fight): PastFight {
+  const { setup, wonAt, replayed, result } = fight
+  const place = placeOf(game, fight)
+  return {
+    weekStart: setup.weekStart, bossId: setup.bossId, name: foeName(setup, place.owner), seed: setup.seed, won: wonAt !== null, replayed, ...place,
+    finisherTitle: result?.finisherTitle ?? null, finisher: result?.finisher ?? null,
+  }
+}
 
 export async function gameView(deps: Deps, lifterId: string, now: Date): Promise<GameView> {
   const read = async () => {
@@ -258,20 +275,27 @@ export async function gameView(deps: Deps, lifterId: string, now: Date): Promise
   const wins = game.fights.filter(f => f.wonAt && !f.replayed).length
   const show = (f: Fight) => toFightView(f.setup, game.workouts, {
     recovery: f.recovery, now, unit: lifter.unit, swapped: f.swapped, wonAt: f.wonAt, recoveryFrom: recoveryFrom(game.fights, f.weekStart),
+    wins: winsBefore(game, f),
   })
+  const past = (f: Fight) => toPast(game, f)
+  /** The gym buddy who left a part. */
+  const from = ({ weekStart, buddy }: { weekStart: string; buddy: number }) => {
+    const week = inWeek(game, weekStart)
+    return buddy ? buddyAt(buddySeedFor(lifter.id, weekStart), buddy, week ? placeOf(game, week).gym : 0).name : null
+  }
   const fight = current ? show(current) : null
   const beaten = thisWeeks && thisWeeks !== current ? show(thisWeeks) : null
   const week = beaten ?? fight
   return {
     status, username: lifter.username, unit: lifter.unit, excluded: lifter.excluded,
     updatedAt: lifter.syncedAt?.toISOString() ?? null, stale: lifter.syncFailedAt !== null,
-    fight, beaten, buddies: thisWeeks && week ? buddiesOf(lifter, thisWeeks, week.score, week.won) : null,
-    replay: newestFirst.filter(f => f.replayed).map(toPast),
-    trophies: newestFirst.filter(f => f.wonAt).map(toPast),
-    lastFight: finished ? toPast(finished) : null,
+    fight, beaten, buddies: thisWeeks && week ? buddiesOf(game, thisWeeks, week.score, week.won) : null,
+    replay: newestFirst.filter(f => f.replayed).map(past),
+    trophies: newestFirst.filter(f => f.wonAt).map(past),
+    lastFight: finished ? past(finished) : null,
     fighter: {
       figure: dress(fighterFigure(look), game.loot.filter(l => l.worn).map(toLoot)), look, wins, ...titleFor(wins),
-      loot: game.loot.map(l => ({ ...toLoot(l), worn: l.worn, from: l.buddy ? buddyAt(buddySeedFor(lifter.id, l.weekStart), l.buddy).name : null })),
+      loot: game.loot.map(l => ({ ...toLoot(l), worn: l.worn, from: from(l) })),
     },
   }
 }

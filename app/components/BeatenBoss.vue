@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { buildBoss } from '#shared/art/look'
-import { bossName } from '#shared/game/bosses'
+import { buildFoe } from '#shared/art/look'
+import { clearedText } from '#shared/game/gyms'
 import type { FightView } from '#shared/game/view'
 
 /** This week's boss after his fall, next to the one who came early. The slot offers what he left. */
 const { view } = defineProps<{ view: FightView | null }>()
-const boss = computed(() => view && { name: bossName(view.setup), figure: buildBoss(view.setup.bossId, view.setup.seed) })
+const boss = computed(() => view && { name: view.name, figure: buildFoe({ ...view.setup, owner: view.owner }) })
 </script>
 
 <template>
   <!-- always there, so a win is read out when it happens -->
   <div aria-live="polite">
-    <section v-if="view && boss" class="panel on-card beaten" aria-labelledby="beaten">
+    <section v-if="view && boss" class="panel on-card beaten" aria-labelledby="beaten" :style="gymStyle(view.gym)">
       <div class="wall"><FigureSprite :figure="boss.figure" pose="defeated" :label="`${boss.name}, defeated`" class="w-full" /></div>
       <div class="grid min-w-0 content-start gap-2">
         <h2 id="beaten" class="text-3xl wrap-anywhere">You beat {{ boss.name }}</h2>
         <p>“{{ view.line }}”</p>
+        <p v-if="view.clears" class="font-bold">{{ clearedText(view.gym) }}</p>
       </div>
       <div class="actions"><slot /></div>
     </section>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBuddy, EXCLUSIVE } from '../../shared/art/look'
 import { GEAR_SLOTS, PARTS, SLOTS } from '../../shared/art/parts'
-import { buddiesFor, buddyAt, buddyHealth, buddySeedFor, BUDDY_LINES, BUDDY_NAMES } from '../../shared/game/buddies'
+import { buddiesFor, buddyAt, buddyHealth, buddySeedFor, BUDDY_LINES, BUDDY_NAMES, CROWDS } from '../../shared/game/buddies'
 import { type LootPart, partName, pickBuddyLoot, pickLoot } from '../../shared/game/rewards'
 import { scoreWeek } from '../../shared/game/score'
 import { BOSS_NAMES } from '../../shared/game/bosses'
@@ -133,12 +133,38 @@ describe('who the buddies are', () => {
     const lines = Object.values(BUDDY_LINES).flat()
     expect(BUDDY_NAMES.length).toBeGreaterThanOrEqual(30)
     expect(lines.length).toBeGreaterThanOrEqual(20)
-    for (const list of [BUDDY_NAMES, lines]) expect(new Set(list).size).toBe(list.length)
-    for (const text of [...BUDDY_NAMES, ...lines]) {
+    const names = CROWDS.flat()
+    expect(CROWDS[0]).toBe(BUDDY_NAMES)
+    for (const list of [names, lines]) expect(new Set(list).size).toBe(list.length)
+    for (const text of [...names, ...lines]) {
       expect(text).not.toMatch(/skip|lazy|weak|fat|skinny|\bbig\b|small|ugly|stupid|loser|fail|shame|[{}]/i)
       expect(text.length, text).toBeLessThanOrEqual(80)
     }
-    for (const name of BUDDY_NAMES) expect(name.length, name).toBeLessThanOrEqual(24)
+    for (const name of names) expect(name.length, name).toBeLessThanOrEqual(24)
+  })
+})
+
+describe('the crowd of another gym', () => {
+  it('has names of its own, and never the same man twice in a week', () => {
+    expect(CROWDS).toHaveLength(7)
+    CROWDS.forEach((names, gym) => {
+      expect(names.length).toBeGreaterThanOrEqual(10)
+      for (const seed of [0, 5, 4_294_967_295]) {
+        // the eighth makes the dare
+        const week = [1, 2, 3, 4, 5, 6, 7, 8].map(n => buddyAt(seed, n, gym))
+        expect(new Set(week.map(b => b.name)).size).toBe(8)
+        for (const b of week) expect(names).toContain(b.name)
+        for (const b of week) expect(b.gym).toBe(gym)
+      }
+    })
+  })
+  it('fights by the same rules, in its own clothes', () => {
+    const score = scoreWeek(setup, [sunday, day(1, row(12))], { recovery: false, now: new Date(at('2026-12-21T21:00')) })
+    const { beaten } = buddiesFor(setup, score, { recovery: false, seed: SEED, bossWon: false, gym: 2 })
+    expect(beaten).toEqual([{ ...buddyAt(SEED, 1, 2), day: '2026-12-21' }])
+    const part = pickBuddyLoot(setup, beaten[0]!, [])
+    const figure = buildBuddy(beaten[0]!.seed, 2)
+    expect(part).toMatchObject({ part: figure.parts[part.slot], colours: figure.colours })
   })
 })
 

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { bossName } from '#shared/game/bosses'
-
 definePageMeta({ middleware: 'lifter' })
 useHead({ title: 'This week’s fight | Last Rep Standing' })
 
@@ -27,10 +25,12 @@ const swapped = ref(false)
           New here? <NuxtLink to="/demo" class="font-medium underline underline-offset-4">Play the demo</NuxtLink> to see how a whole week can go.
         </p>
 
+        <GymTour :wins="game.fighter.wins" class="border-t border-line pt-5" />
+
         <!-- the days and the gym buddies are this week's, also when the next boss is here -->
         <template v-for="week in [game.beaten ?? fight]" :key="week.setup.weekStart">
           <BuddyBox v-if="game.buddies" :buddies="game.buddies" :damage="week.score.fullDamage" />
-          <DayLog :days="week.score.days" :unit="game.unit" :beaten="game.buddies?.beaten ?? []" :early="fight.startsOn ? { name: bossName(fight.setup), headStart: fight.score.headStart } : null">
+          <DayLog :days="week.score.days" :unit="game.unit" :beaten="game.buddies?.beaten ?? []" :early="fight.startsOn ? { name: fight.name, headStart: fight.score.headStart } : null">
             <template #part="{ buddy }"><LootOffer :game="game" :week-start="week.setup.weekStart" :buddy="buddy" /></template>
           </DayLog>
         </template>
@@ -38,10 +38,10 @@ const swapped = ref(false)
 
         <section v-if="!fight.won" class="grid gap-4 border-t border-line pt-5" aria-label="Change this fight">
           <div v-if="fight.canSwap" class="grid justify-items-start gap-1">
-            <button type="button" class="button" @click="swap().then(done => (swapped = done))">Swap boss</button>
-            <p>Not him? Get another boss, once a week.</p>
+            <button type="button" class="button" @click="swap().then(done => (swapped = done))">{{ fight.owner === null ? 'Swap boss' : 'Swap his weak spot' }}</button>
+            <p>{{ fight.owner === null ? 'Not him? Get another boss, once a week.' : 'Doesn’t suit you? He gets another one, once a week.' }}</p>
           </div>
-          <p role="status" :class="{ 'sr-only': !swapped }">{{ swapped ? `A new boss is here. That was ${fight.startsOn ? 'next' : 'this'} week’s swap.` : '' }}</p>
+          <p role="status" :class="{ 'sr-only': !swapped }">{{ swapped ? `${fight.owner === null ? 'A new boss is here' : 'He fights in another way now'}. That was ${fight.startsOn ? 'next' : 'this'} week’s swap.` : '' }}</p>
           <div class="grid justify-items-start gap-1">
             <button type="button" class="button" :disabled="!fight.recovery && !!fight.recoveryFrom" aria-describedby="recovery" @click="setRecovery(!fight.recovery)">
               {{ fight.recovery ? 'End Recovery week' : 'Start Recovery week' }}

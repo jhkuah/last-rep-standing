@@ -3,6 +3,8 @@ import type { MuscleGroup } from '#shared/game/types'
 import type { GameView } from '#shared/game/view'
 
 const RETRY_MS = 3000
+/** For a page left open. Hevy tells the server about new workouts, so this reads only what is stored here. */
+const CHECK_MS = 20_000
 const status = (error: unknown) => (error as { statusCode?: number }).statusCode
 
 // Used only in the browser, where there is one lifter.
@@ -82,7 +84,7 @@ export function useGame() {
   }
 }
 
-/** Looks for new workouts when the page opens and whenever someone comes back to it. */
+/** Looks for new workouts when the page opens, whenever someone comes back to it, and while it stays in view. */
 export function useFreshGame() {
   const { game, problem, ask } = useGame()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -95,7 +97,18 @@ export function useFreshGame() {
       if (!await ask('/api/sync', 'POST') && open) await ask('/api/game', 'GET')
     }
     catch { /* the page keeps showing what it has, and says how old it is */ }
-    if (open && game.value?.status === 'loading') timer = setTimeout(look, RETRY_MS)
+    plan()
+  }
+  async function check() {
+    if (document.visibilityState === 'visible') {
+      try { await ask('/api/game', 'GET') }
+      catch { /* the next one may work */ }
+    }
+    plan()
+  }
+  function plan() {
+    clearTimeout(timer)
+    if (open) timer = game.value?.status === 'loading' ? setTimeout(look, RETRY_MS) : setTimeout(check, CHECK_MS)
   }
   const comeBack = () => { if (document.visibilityState === 'visible') void look() }
 

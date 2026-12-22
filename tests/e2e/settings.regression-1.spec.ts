@@ -1,6 +1,6 @@
 // Regression: ISSUE-004 — settings showed a choice that was not saved, and trying again did nothing
 // Found by /qa on 2026-12-22
-// Report: .gstack/qa-reports/qa-report-last-rep-standing-2026-12-22.md
+// Report: .gstack/qa-reports/run-20261222T131953Z/qa-report-last-rep-standing-2026-12-22.md
 import type { Page } from '@playwright/test'
 import { type App, connect, expect, test } from './app'
 

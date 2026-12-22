@@ -1,6 +1,6 @@
 // Regression: ISSUE-005 — the result page scrolled sideways for long exercise names
 // Found by /qa on 2026-12-22
-// Report: .gstack/qa-reports/qa-report-last-rep-standing-2026-12-22.md
+// Report: .gstack/qa-reports/run-20261222T131953Z/qa-report-last-rep-standing-2026-12-22.md
 import type { GameView } from '../../shared/game/view'
 import { connect, expect, test } from './app'
 

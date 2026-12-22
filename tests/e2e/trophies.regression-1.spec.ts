@@ -1,6 +1,6 @@
 // Regression: ISSUE-003 — the connection error appeared far above the button that failed
 // Found by /qa on 2026-12-22
-// Report: .gstack/qa-reports/qa-report-last-rep-standing-2026-12-22.md
+// Report: .gstack/qa-reports/run-20261222T131953Z/qa-report-last-rep-standing-2026-12-22.md
 import { connect, expect, test } from './app'
 
 test('a change that fails says so where the lifter is looking', async ({ page, app }) => {

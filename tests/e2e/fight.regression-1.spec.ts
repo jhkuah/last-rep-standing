@@ -1,6 +1,6 @@
 // Regression: ISSUE-002 — a fight page left open never showed new workouts
 // Found by /qa on 2026-12-22
-// Report: .gstack/qa-reports/qa-report-last-rep-standing-2026-12-22.md
+// Report: .gstack/qa-reports/run-20261222T131953Z/qa-report-last-rep-standing-2026-12-22.md
 import { connect, expect, test } from './app'
 
 test('a fight left open on a screen shows new workouts by itself, and asks nothing while hidden', async ({ page, app }) => {

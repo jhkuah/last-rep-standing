@@ -1,6 +1,6 @@
 // Regression: ISSUE-001 — the invite code was refused when typed with capitals
 // Found by /qa on 2026-12-22
-// Report: .gstack/qa-reports/qa-report-last-rep-standing-2026-12-22.md
+// Report: .gstack/qa-reports/run-20261222T131953Z/qa-report-last-rep-standing-2026-12-22.md
 import { connect, expect, startApp, test } from './app'
 
 test('the invite code works however someone types its capitals', async ({ browser }) => {

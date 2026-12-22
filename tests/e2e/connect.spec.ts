@@ -1,3 +1,4 @@
+import { request } from 'node:http'
 import { connect, expect, startApp, test } from './app'
 
 test('connecting replays four weeks and shows this week’s boss', async ({ page, app }) => {
@@ -192,6 +193,30 @@ test('while an invite code is set, only the right one leads to Hevy', async ({ b
     await page.close()
     await app.stop()
   }
+})
+
+test('pages with someone’s training are never stored by browsers or servers in between', async ({ page, app }) => {
+  app.lifter('cached')
+  await connect(page)
+  await expect(page.getByRole('heading', { name: 'The Leg Day Dodger' })).toBeVisible()
+  for (const path of ['/welcome', '/fight', '/trophies', '/settings', '/result/2026-12-14', '/api/game', '/connect', '/api/about']) {
+    expect((await page.request.get(path)).headers()['cache-control'], path).toContain('no-store')
+  }
+  // the app's own files hold nothing private and never change
+  const file = await page.locator('script[src^="/_nuxt/"]').first().getAttribute('src')
+  expect((await page.request.get(file!)).headers()['cache-control']).toContain('immutable')
+})
+
+test('a message to the webhook that is too long is refused, also when it hides its length', async ({ app }) => {
+  const send = (chunks: number) => new Promise<number>((done, fail) => {
+    const call = request(`${app.url}/api/hevy/webhook`, { method: 'POST', headers: { 'content-type': 'application/json' } }, (reply) => { reply.resume(); done(reply.statusCode!) })
+    call.on('error', fail)
+    for (let i = 0; i < chunks; i++) call.write('x'.repeat(1000))
+    call.end()
+  })
+  expect(await send(9)).toBe(401)
+  expect(await send(11)).toBe(413)
+  expect(await send(2000)).toBe(413)
 })
 
 test('nothing private reaches the server’s log', async ({ page, app }) => {

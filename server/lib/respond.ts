@@ -6,7 +6,6 @@ import { forget } from './session'
 
 /** The game after a change. Signs out someone whose data no longer exists. */
 export async function respondWithGame(event: H3Event, deps: Deps, id: string): Promise<GameView> {
-  setResponseHeader(event, 'cache-control', 'no-store')
   try { return await gameView(deps, id, new Date()) }
   catch (error) {
     if (!(error instanceof LifterGoneError)) throw error

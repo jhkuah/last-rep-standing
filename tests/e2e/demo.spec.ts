@@ -6,6 +6,12 @@ const armour = (page: Page) => page.getByRole('meter', { name: 'Armour' })
 const value = async (meter: ReturnType<typeof health>) => Number(await meter.getAttribute('aria-valuenow'))
 const push = (page: Page) => page.getByRole('button', { name: 'Log a push workout' })
 const legs = (page: Page) => page.getByRole('button', { name: 'Log a leg workout' })
+const beaten = (page: Page) => page.getByRole('region', { name: 'You beat The Leg Day Dodger' })
+/** Logs push workouts until the boss falls. */
+async function pushUntilWon(page: Page) {
+  for (let i = 0; i < 4 && !await beaten(page).isVisible(); i++) await push(page).click()
+  await expect(beaten(page)).toBeVisible()
+}
 
 test('the demo fight can be played and won without an account', async ({ page, app }) => {
   const hosts = new Set<string>()
@@ -28,9 +34,8 @@ test('the demo fight can be played and won without an account', async ({ page, a
   await expect.poll(() => value(armour(page))).toBeGreaterThan(0)
   await expect(page.getByText('Armour is halving your damage')).toBeHidden()
 
-  for (let i = 0; i < 4 && await push(page).isVisible(); i++) await push(page).click()
-  await expect(page.getByText('Defeated', { exact: true }).first()).toBeVisible()
-  expect(await value(health(page))).toBe(0)
+  await pushUntilWon(page)
+  await expect(beaten(page).getByRole('img', { name: 'The Leg Day Dodger, defeated' })).toBeVisible()
 
   const fighter = page.getByRole('img', { name: /^Your fighter/ })
   const picture = () => fighter.evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 40, 64, 24).data.join())
@@ -68,11 +73,43 @@ test('each normal workout beats a gym buddy, and his part can be worn', async ({
   await push(page).click()
   await expect(box).toContainText(`You beat ${second}`)
   await expect(page.getByRole('group', { name: /^You keep his/ })).toHaveCount(2)
-  await legs(page).click()
-  for (let i = 0; i < 4 && await push(page).isVisible(); i++) await push(page).click()
+  for (let i = 0; i < 7 && await push(page).isVisible(); i++) await push(page).click()
   await page.getByRole('button', { name: 'Start again' }).click()
   await expect(fighter).toHaveAccessibleName('Your fighter')
   await expect(standing).toHaveText(first)
+})
+
+test('the next boss comes as soon as the last one falls, and starts his week hurt', async ({ page }) => {
+  await page.goto('/demo', { waitUntil: 'networkidle' })
+  await legs(page).click()
+  await pushUntilWon(page)
+  const name = page.getByRole('heading', { level: 1 })
+  await expect(name).not.toHaveText('The Leg Day Dodger')
+  const next = (await name.textContent())!
+  await expect(page.getByText('Starts Monday')).toBeVisible()
+  await expect(page.getByText('His armour counts from Monday.')).toBeVisible()
+  const full = await value(health(page))
+  expect(String(full)).toBe(await health(page).getAttribute('aria-valuemax'))
+
+  await push(page).click()
+  await expect.poll(() => value(health(page))).toBeLessThan(full)
+  await expect(page.getByRole('listitem').filter({ hasText: `A head start on ${next}` }).last()).toBeVisible()
+  for (let i = 0; i < 7 && await push(page).isVisible(); i++) await push(page).click()
+
+  // what no longer counts says so, instead of a zero
+  const capped = page.getByRole('listitem').filter({ hasText: `${next} takes no more before Monday` }).last()
+  await expect(capped).toBeVisible()
+  await expect(capped).not.toHaveText(/\b0\b/)
+  // the week is over, and his own begins
+  await expect(name).toHaveText(next)
+  await expect(page.getByText('7 days left')).toBeVisible()
+  const left = await value(health(page))
+  expect(left).toBe(full - Math.floor(full / 4))
+  await expect(page.getByText(`You took ${full - left} off him before Monday.`)).toBeVisible()
+  await expect(beaten(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Start again' }).click()
+  await expect(name).toHaveText('The Leg Day Dodger')
+  await expect(beaten(page)).toHaveCount(0)
 })
 
 test('the demo week ends if the boss is not beaten, and can start again', async ({ page }) => {

@@ -3,6 +3,8 @@ export const RULES = {
   set: 20, weakSet: 40, crit: 60, critsPerDay: 2, fresh: 20, limitExtra: 2,
   bestWindowDays: 28, floor: 0.5, recoveryFloor: 0.3, goalExtra: 3, goalMin: 4, goalMax: 16,
   health: 0.75, winkleHealth: 0.5, recoveryHealth: 0.5, minHealth: 240, emptyHealth: 480, emptySetLimit: 20, recoveryEvery: 4,
+  // the most a boss can lose before his week begins, as a share of his health
+  headStart: 0.25,
   // gym buddies, as a share of a usual workout
   buddyHealth: 0.75, emptyBuddyHealth: 180,
   // when each boss appears

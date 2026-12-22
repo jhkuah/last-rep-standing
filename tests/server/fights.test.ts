@@ -9,6 +9,7 @@ import { DAY, HOUR, hevyWorkout, testWorld, toHevy } from './setup'
 import { ex, workout } from '../helpers'
 
 const THIS_WEEK = '2026-12-21'
+const NEXT_WEEK = '2026-12-28'
 /** Sunday 27 December, midnight in Madrid. */
 const WEEK_END = Date.parse('2026-12-27T23:00:00Z')
 
@@ -43,7 +44,7 @@ describe('winning', () => {
     expect(won).toHaveLength(1)
     expect(won[0]).toMatchObject({ bossId: 'dodger', slot: 'bottoms', part: 'split', worn: false })
     const view = await w.view()
-    expect(view.fight).toMatchObject({ won: true, canSwap: false })
+    expect(view.beaten).toMatchObject({ won: true, canSwap: false, setup: { bossId: 'dodger' } })
     expect(view.fighter).toMatchObject({ wins: 1, title: 'Regular', next: { title: 'Spotter', wins: 3 } })
     expect(view.trophies[0]).toMatchObject({ weekStart: THIS_WEEK, won: true, replayed: false, finisherTitle: 'Push day' })
   })
@@ -63,7 +64,7 @@ describe('winning', () => {
     for (const s of saved) w.user.events.push({ at: w.clock.now().toISOString(), event: { type: 'deleted', id: s.id } })
     await w.sync()
     const after = await w.view()
-    expect(after.fight).toMatchObject({ won: true, score: { won: false, damage: 0 } })
+    expect(after.beaten).toMatchObject({ won: true, score: { won: false, damage: 0 } })
     expect(after.trophies).toEqual(before.trophies)
     expect(after.fighter).toEqual(before.fighter)
   })
@@ -167,6 +168,100 @@ describe('connecting', () => {
   })
 })
 
+describe('the next boss', () => {
+  it('comes the moment the last one falls, once, even with ten syncs at the same moment', async () => {
+    const w = await world()
+    expect((await w.view()).beaten).toBeNull()
+    w.save(w.user, 'legs', new Date('2026-12-21T18:00:00Z'))
+    w.save(w.user, 'push', new Date('2026-12-22T18:00:00Z'))
+    w.save(w.user, 'push', new Date('2026-12-23T11:00:00Z'))
+    await Promise.all(Array.from({ length: 10 }, w.sync))
+    const all = (await w.rows()).fights
+    expect(all.map(f => f.weekStart).slice(-2)).toEqual([THIS_WEEK, NEXT_WEEK])
+    const next = all.at(-1)!
+    expect(next).toMatchObject({ replayed: false, wonAt: null, closedAt: null, swapped: false, recovery: false })
+    expect(next.setup.bossId).not.toBe('dodger')
+    expect(Date.parse(next.setup.arrived!)).toBe(Date.parse('2026-12-23T11:00:00Z'))
+    const { fight, beaten, buddies, fighter } = await w.view()
+    expect(fight).toMatchObject({ won: false, startsOn: NEXT_WEEK, setup: { weekStart: NEXT_WEEK }, score: { days: [], damage: 0, headStart: { damage: 0 } } })
+    expect(beaten).toMatchObject({ won: true, startsOn: null, setup: { weekStart: THIS_WEEK } })
+    // the buddies and the title still belong to this week
+    expect(buddies!.beaten.map(b => b.day)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23'])
+    expect(fighter.wins).toBe(1)
+  })
+  it('starts his week hurt, but not beaten, however much was logged before it', async () => {
+    const w = await world()
+    await w.win()
+    const full = (await w.view()).fight!.score.health
+    for (const day of ['24', '25', '26', '27']) {
+      w.goTo(Date.parse(`2026-12-${day}T19:00:00Z`))
+      w.save(w.user, 'legs', new Date(`2026-12-${day}T18:00:00Z`))
+      await w.sync()
+    }
+    const sunday = await w.view()
+    expect(sunday.fight).toMatchObject({ won: false, startsOn: NEXT_WEEK, score: { health: full, healthLeft: full - Math.floor(full / 4), headStart: { full: true } } })
+    expect(sunday.fighter.wins).toBe(1)
+    w.goTo(WEEK_END + 9 * HOUR)
+    await w.sync()
+    const monday = await w.view()
+    expect(monday.beaten).toBeNull()
+    expect(monday.fight).toMatchObject({ startsOn: null, daysLeft: 7, setup: { weekStart: NEXT_WEEK }, score: { healthLeft: full - Math.floor(full / 4) } })
+    expect(monday.lastFight).toMatchObject({ weekStart: THIS_WEEK, won: true })
+    expect((await w.rows()).fights.filter(f => f.weekStart >= NEXT_WEEK)).toHaveLength(1)
+  })
+  it('is hit by a workout from before the sync that found the win', async () => {
+    const w = await world()
+    for (const [kind, time] of [['legs', '21T18'], ['push', '22T18'], ['push', '23T11'], ['push', '24T11']] as const) w.save(w.user, kind, new Date(`2026-12-${time}:00:00Z`))
+    w.goTo(Date.parse('2026-12-24T12:00:00Z'))
+    await w.sync()
+    const { fight, beaten } = await w.view()
+    const { damage, byWorkout } = fight!.score.headStart!
+    const after = beaten!.score.days.flatMap(d => d.workouts).filter(x => x.id in byWorkout)
+    expect(damage).toBeGreaterThan(0)
+    expect(after.length).toBeGreaterThan(0)
+    expect(after.map(x => x.id)).not.toContain(beaten!.score.finisherId)
+  })
+  it('stays, with his arrival, when the winning workout is deleted', async () => {
+    const w = await world()
+    const saved = await w.win()
+    const before = await w.fight(NEXT_WEEK)
+    w.clock.advance(HOUR)
+    w.user.workouts = w.user.workouts.filter(x => !saved.some(s => s.id === x.id))
+    for (const s of saved) w.user.events.push({ at: w.clock.now().toISOString(), event: { type: 'deleted', id: s.id } })
+    await w.sync()
+    expect(await w.fight(NEXT_WEEK)).toEqual(before)
+    expect((await w.view()).fight!.setup.weekStart).toBe(NEXT_WEEK)
+  })
+  it('comes for someone who had won before bosses came early', async () => {
+    const w = await world()
+    await w.win()
+    await w.db.delete(fights).where(eq(fights.weekStart, NEXT_WEEK))
+    const { fight, beaten } = await w.view()
+    expect(fight).toMatchObject({ startsOn: NEXT_WEEK })
+    expect(beaten).toMatchObject({ won: true })
+  })
+  it('is not sent early by a late win over last week’s boss', async () => {
+    const w = await world()
+    w.save(w.user, 'push', new Date('2026-12-22T18:00:00Z'))
+    w.save(w.user, 'push', new Date('2026-12-23T11:00:00Z'))
+    w.goTo(WEEK_END + 20 * HOUR)
+    await w.sync()
+    w.save(w.user, 'legs', new Date('2026-12-27T18:00:00Z'))
+    await w.sync()
+    expect((await w.fight()).wonAt).not.toBeNull()
+    expect((await w.rows()).fights.at(-1)).toMatchObject({ weekStart: NEXT_WEEK, wonAt: null })
+    expect((await w.fight(NEXT_WEEK)).setup.arrived).toBeUndefined()
+    expect((await w.view()).beaten).toBeNull()
+  })
+  it('lets the weeks after him be filled in as usual', async () => {
+    const w = await world()
+    await w.win()
+    w.goTo(WEEK_END + 15 * DAY)
+    await w.sync()
+    expect((await w.rows()).fights.filter(f => f.weekStart >= THIS_WEEK).map(f => f.weekStart)).toEqual([THIS_WEEK, NEXT_WEEK, '2027-01-04', '2027-01-11'])
+  })
+})
+
 describe('swapBoss', () => {
   it('works once a week and keeps the damage', async () => {
     const w = await world()
@@ -187,11 +282,19 @@ describe('swapBoss', () => {
     const results = await Promise.all([swapBoss(w.deps, w.id, w.clock.now()), swapBoss(w.deps, w.id, w.clock.now())])
     expect(results.sort()).toEqual([false, true])
   })
-  it('is refused after a win', async () => {
+  it('changes the next boss after a win, not the one who was beaten', async () => {
     const w = await world()
     await w.win()
+    const setup = { ...(await w.fight(NEXT_WEEK)).setup, bossId: 'benchula' as const }
+    await w.db.update(fights).set({ setup }).where(eq(fights.weekStart, NEXT_WEEK))
+    expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(true)
+    const swapped = await w.fight(NEXT_WEEK)
+    expect(swapped).toMatchObject({ swapped: true, setup: { arrived: setup.arrived } })
+    expect([setup.bossId, 'dodger']).not.toContain(swapped.setup.bossId)
+    expect(await w.fight()).toMatchObject({ swapped: false, setup: { bossId: 'dodger' } })
     expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(false)
-    expect((await w.fight()).setup.bossId).toBe('dodger')
+    w.goTo(WEEK_END + HOUR)
+    expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(false)
   })
   it('can win at once with damage already done', async () => {
     const w = await world()
@@ -199,8 +302,9 @@ describe('swapBoss', () => {
     await w.win()
     expect((await w.fight()).wonAt).toBeNull()
     expect(await swapBoss(w.deps, w.id, w.clock.now())).toBe(true)
-    expect((await w.view()).fight!.won).toBe((await w.view()).fight!.score.won)
-    expect(await bossParts(w)).toHaveLength((await w.fight()).wonAt ? 1 : 0)
+    const { wonAt } = await w.fight()
+    expect(await bossParts(w)).toHaveLength(wonAt ? 1 : 0)
+    expect((await w.rows()).fights.some(f => f.weekStart === NEXT_WEEK)).toBe(wonAt !== null)
   })
 })
 
@@ -235,12 +339,16 @@ describe('setExcluded', () => {
     await setExcluded(w.deps, w.id, [second.setup.weak.group], w.clock.now())
     expect((await w.fight()).setup.bossId).not.toBe('dodger')
   })
-  it('waits for next week after a win', async () => {
+  it('leaves a beaten boss alone, and replaces the next one', async () => {
     const w = await world()
     await w.win()
-    await setExcluded(w.deps, w.id, ['legs'], w.clock.now())
+    const next = await w.fight(NEXT_WEEK)
+    await w.db.update(fights).set({ setup: { ...next.setup, bossId: 'benchula', weak: { type: 'group', group: 'back' } } }).where(eq(fights.weekStart, NEXT_WEEK))
+    await setExcluded(w.deps, w.id, ['legs', 'back'], w.clock.now())
     expect((await w.fight()).setup.bossId).toBe('dodger')
-    expect((await w.rows()).lifters[0]!.excluded).toEqual(['legs'])
+    expect((await w.fight(NEXT_WEEK)).setup.weak).not.toMatchObject({ group: 'back' })
+    expect((await w.fight(NEXT_WEEK)).setup.arrived).toBe(next.setup.arrived)
+    expect((await w.rows()).lifters[0]!.excluded).toEqual(['legs', 'back'])
   })
 })
 
@@ -271,11 +379,20 @@ describe('setRecovery', () => {
     await w.sync()
     expect(await setRecovery(w.deps, w.id, true, w.clock.now())).toBe(true)
   })
-  it('cannot change after a win', async () => {
+  it('is for the next boss after a win', async () => {
     const w = await world()
     await w.win()
-    expect(await setRecovery(w.deps, w.id, true, w.clock.now())).toBe(false)
+    expect(await setRecovery(w.deps, w.id, true, w.clock.now())).toBe(true)
     expect((await w.fight()).recovery).toBe(false)
+    expect((await w.fight(NEXT_WEEK)).recovery).toBe(true)
+    expect((await w.view()).fight).toMatchObject({ recovery: true, startsOn: NEXT_WEEK, recoveryFrom: null })
+  })
+  it('that was used on the beaten boss is not there for the next one', async () => {
+    const w = await world()
+    await setRecovery(w.deps, w.id, true, w.clock.now())
+    await w.win()
+    expect((await w.view()).fight).toMatchObject({ startsOn: NEXT_WEEK, recovery: false, recoveryFrom: '2027-01-18' })
+    expect(await setRecovery(w.deps, w.id, true, w.clock.now())).toBe(false)
   })
 })
 

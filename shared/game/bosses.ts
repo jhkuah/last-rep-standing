@@ -5,6 +5,8 @@ import type { BossId, FightSetup, GameWorkout, MuscleGroup, WeakSpot } from './t
 export interface BossContext {
   workouts: GameWorkout[]; weekStart: string; timeZone: string; excluded: MuscleGroup[]
   previousBossId: BossId | null; skip: BossId[]; seedKey: string
+  /** For a boss who comes before his week: the day it is now, and `arrived` as in his setup. */
+  today?: string; arrived?: string
 }
 type Plan = Pick<FightSetup, 'weak' | 'goal' | 'facts'> & { health?: number }
 
@@ -39,11 +41,11 @@ const PLANS = {
   }),
   benchula: h => ({ weak: { type: 'group', group: 'back' }, goal: muscleGoal(h, 'back'), facts: { chestSets: h.setCount(28, 'chest'), backSets: h.setCount(28, 'back') } }),
   ghost: (h, c) => {
-    const e = abandoned(h, c.weekStart, c.excluded)[0]!
+    const e = abandoned(h, c.excluded)[0]!
     return { weak: spot(e), goal: { type: 'sets', need: RULES.exerciseGoal }, facts: { exercise: e.title, daysSince: e.daysSince, timesBefore: e.times } }
   },
   plateaupus: (h, c) => {
-    const e = stuck(h, c.weekStart, c.excluded)[0]!
+    const e = stuck(h, c.excluded)[0]!
     return {
       weak: spot(e), goal: { type: 'lighterSets', need: RULES.exerciseGoal, minReps: e.usualReps + RULES.plateauExtraReps, belowKg: e.usualKg },
       facts: { exercise: e.title, bestKg: e.bestKg, bestReps: e.bestReps, sessions: e.times },
@@ -62,8 +64,8 @@ const TRIGGERS: [BossId, (h: Habits, c: BossContext) => boolean][] = [
   ['dodger', (h, c) => !c.excluded.includes('legs')
     && (h.setCount(28, 'legs') < RULES.dodgerShare * h.setCount(28) || (h.daysSince('legs') ?? Infinity) > RULES.dodgerDays)],
   ['benchula', (h, c) => !c.excluded.includes('back') && h.setCount(28, 'chest') > 0 && h.setCount(28, 'chest') >= RULES.benchulaRatio * h.setCount(28, 'back')],
-  ['ghost', (h, c) => abandoned(h, c.weekStart, c.excluded).length > 0],
-  ['plateaupus', (h, c) => stuck(h, c.weekStart, c.excluded).length > 0],
+  ['ghost', (h, c) => abandoned(h, c.excluded).length > 0],
+  ['plateaupus', (h, c) => stuck(h, c.excluded).length > 0],
   ['snowman', (h, c) => !c.excluded.includes('core') && h.setCount(28, 'core') === 0],
 ]
 
@@ -80,11 +82,11 @@ function build(bossId: BossId, h: Habits, c: BossContext): FightSetup {
   return {
     bossId, weekStart: c.weekStart, timeZone: c.timeZone, ...plan, setLimit: limit,
     health: Math.max(RULES.minHealth, Math.round(health ?? RULES.health * h.usualDamage(plan.weak, limit))),
-    seed: hashSeed(`${c.seedKey}${c.weekStart}${bossId}`),
+    seed: hashSeed(`${c.seedKey}${c.weekStart}${bossId}`), ...(c.arrived && { arrived: c.arrived }),
   }
 }
 
-const read = (c: BossContext) => habitsBefore(c.workouts, c.weekStart, c.timeZone)
+const read = (c: BossContext) => habitsBefore(c.workouts, c.weekStart, c.timeZone, c.today)
 
 /** The fight for the week starting at `weekStart`, from the lifter's habits before it. */
 export function createFight(c: BossContext): FightSetup {

@@ -12,6 +12,8 @@ export interface FightView {
   setup: FightSetup; score: WeekScore; recovery: boolean; daysLeft: number; line: string; hint: string; canSwap: boolean
   /** True once the fight was won, even if the winning workout is deleted later. Screens use this, not `score.won`. */
   won: boolean
+  /** The Monday his week begins, while he is early. Null once it has. */
+  startsOn: string | null
   /** The Monday Recovery week can be used again. Null when it can be used now. */
   recoveryFrom: string | null
 }
@@ -22,7 +24,9 @@ export interface PastFight {
 export interface GameView {
   status: 'loading' | 'ready' | 'reconnect'; username: string; unit: 'kg' | 'lb'; excluded: MuscleGroup[]
   updatedAt: string | null; stale: boolean; fight: FightView | null; replay: PastFight[]; trophies: PastFight[]
-  /** The boss's gym buddies this week. */
+  /** This week's boss, from the moment he falls until Monday. `fight` is then with the next one. */
+  beaten: FightView | null
+  /** The gym buddies of this week's boss. */
   buddies: BuddiesView | null
   /** The last finished week, won or not. */
   lastFight: PastFight | null
@@ -86,6 +90,13 @@ function setsNeeded(setup: FightSetup, score: WeekScore, daysLeft: number) {
   return { weak: w, other, oneWorkout: w + other <= limit }
 }
 
+/** Never asks for a workout: the days before Monday are for resting too. */
+function earlyHint({ headStart }: WeekScore) {
+  if (headStart?.full) return 'That’s all he takes before Monday. Enjoy the rest.'
+  if (headStart?.damage) return 'That’s a head start. His week begins on Monday.'
+  return 'He’s early. A workout before Monday gives you a head start, and rest costs nothing.'
+}
+
 function hintFor(setup: FightSetup, score: WeekScore, daysLeft: number, unit: Unit) {
   const trainedToday = score.days.at(-1)?.rest === false
   if (score.goal && !score.goal.broken && setup.goal?.type === 'workouts') {
@@ -109,12 +120,13 @@ export function toFightView(setup: FightSetup, workouts: GameWorkout[], { recove
   const today = localDay(now.toISOString(), setup.timeZone)
   const daysLeft = Math.min(7, Math.max(0, daysBetween(today, addDays(setup.weekStart, 7))))
   const won = wonAt !== null || score.won
+  const startsOn = today < setup.weekStart ? setup.weekStart : null
   const logged = score.days.reduce((n, d) => n + d.workouts.length, 0)
   const moment: Moment = won ? 'defeated' : !daysLeft ? 'escaped' : score.goal?.broken ? 'armourBroken' : score.damage ? 'hit' : 'ready'
   return {
-    setup, score, recovery, daysLeft, won, recoveryFrom,
+    setup, score, recovery, daysLeft, won, startsOn, recoveryFrom,
     line: lineFor(setup, moment, moment === 'ready' ? score.days.length : logged, unit),
-    hint: won ? 'Beaten. A new boss comes on Monday.' : daysLeft ? hintFor(setup, score, daysLeft, unit) : 'He got away. That costs you nothing.',
+    hint: won ? 'Beaten. The next boss is on his way.' : startsOn ? earlyHint(score) : daysLeft ? hintFor(setup, score, daysLeft, unit) : 'He got away. That costs you nothing.',
     canSwap: !swapped && !won && daysLeft > 0 && setup.bossId !== 'past' && setup.bossId !== 'gymtimidator',
   }
 }

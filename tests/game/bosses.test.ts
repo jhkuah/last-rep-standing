@@ -206,3 +206,43 @@ describe('a fight setup', () => {
     expect(new Set([seed(), seed({ seedKey: 'lifter-2' }), seed({ weekStart: addDays(WEEK, 7) }), createFight(ctx([])).seed]).size).toBe(4)
   })
 })
+
+describe('a boss who comes early', () => {
+  const NEXT = '2026-12-28'
+  /** Beaten on Thursday 24 December, in a week like the others. */
+  const early = { weekStart: NEXT, today: '2026-12-24', arrived: '2026-12-24T17:00:00.000Z' }
+  const thisWeek = [21, 22, 24].map((d, i) => workout(`2026-12-${d}T18:00`, sets(BALANCED, 40 + i)))
+
+  it('knows the days up to now, and does not take half a week for a usual one', () => {
+    const usual = createFight(ctx(train(), {}))
+    const next = createFight(ctx([...train(), ...thisWeek], early))
+    expect(next).toMatchObject({ bossId: 'past', weekStart: NEXT, arrived: early.arrived, goal: usual.goal, setLimit: usual.setLimit, health: usual.health })
+  })
+  it('counts days from the day he came', () => {
+    const noLegs = train({ mix: d => (d < 9 ? { ...BALANCED, legs: 0 } : BALANCED) })
+    const upper = [21, 22, 24].map((d, i) => workout(`2026-12-${d}T18:00`, sets({ ...BALANCED, legs: 0 }, 40 + i)))
+    const { bossId, facts } = createFight(ctx([...noLegs, ...upper], early))
+    expect(bossId).toBe('dodger')
+    // last legs on Friday 11 December
+    expect(facts.daysSinceLegs).toBe(13)
+  })
+  it('sees the workout that beat the last boss', () => {
+    const noLegs = train({ mix: d => (d < 20 ? { ...BALANCED, legs: 0 } : { ...BALANCED, legs: 9 }) })
+    const legDay = workout('2026-12-24T18:00', sets({ legs: 12 }, 60))
+    expect(boss(noLegs)).toBe('dodger')
+    expect(createFight(ctx([...noLegs, legDay], early)).facts.daysSinceLegs ?? 0).toBe(0)
+  })
+  it('is never the one who was just beaten', () => {
+    const noLegs = train({ mix: () => ({ ...BALANCED, legs: 0 }) })
+    expect(boss([...noLegs, ...thisWeek], early)).toBe('dodger')
+    expect(boss([...noLegs, ...thisWeek], { ...early, previousBossId: 'dodger' })).not.toBe('dodger')
+  })
+  it('has a sensible size for someone whose first workouts were this week', () => {
+    expect(createFight(ctx(thisWeek, early))).toMatchObject({ bossId: 'gymtimidator', health: 720, setLimit: 20, facts: { workouts: 3 } })
+  })
+  it('is an ordinary boss when his week has begun', () => {
+    const { arrived, ...rest } = createFight(ctx(train(), { today: '2026-12-23', arrived: early.arrived }))
+    expect(arrived).toBe(early.arrived)
+    expect(rest).toEqual(createFight(ctx(train())))
+  })
+})

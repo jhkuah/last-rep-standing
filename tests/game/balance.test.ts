@@ -147,3 +147,30 @@ describe.each(Object.entries(LIFTERS))('%s', (name, l) => {
     expect(mean(late)).toBeGreaterThanOrEqual(0.65)
   })
 })
+
+it('a head start does not beat the next boss for someone who ignores his weak spot', () => {
+  const after: { usual: number; aim: number }[] = []
+  for (const l of Object.values(LIFTERS)) for (let i = 0; i < 16; i++) {
+    const weeks = usualWeeks(l, random(i * 104729 + l.sessions))
+    let previous: BossId | null = null
+    let arrived: string | undefined
+    for (let n = 0; n < 12; n++) {
+      const setup: FightSetup = { ...fightFor(weeks, previous), arrived }
+      previous = setup.bossId
+      const recent = weeks.slice(-5).flat()
+      const week = (mode?: Mode) => trainWeek(l, weeks.length, random(i * 7919 + n * 31 + 1), mode, setup)
+      const aimed = week('aim')
+      if (setup.weak && arrived) after.push({ usual: wins(setup, [...recent, ...week()]), aim: wins(setup, [...recent, ...aimed]) })
+      const { finisherId } = scoreWeek(setup, [...recent, ...aimed], { recovery: false, now: new Date(`${addDays(setup.weekStart, 7)}T00:00:00Z`) })
+      const finisher = aimed.find(w => w.id === finisherId)
+      arrived = finisher && finisher !== aimed.at(-1) ? finisher.startedAt : undefined
+      weeks.push(aimed)
+    }
+  }
+  const usual = mean(after.map(a => a.usual))
+  const aim = mean(after.map(a => a.aim))
+  if (process.env.SHOW_BALANCE) console.log(`After a head start, ${after.length} weeks: usual ${Math.round(100 * usual)}%, aim ${Math.round(100 * aim)}%`)
+  expect(after.length).toBeGreaterThan(80)
+  expect(usual).toBeLessThanOrEqual(0.35)
+  expect(aim).toBeGreaterThanOrEqual(0.8)
+})

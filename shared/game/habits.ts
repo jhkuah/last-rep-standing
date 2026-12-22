@@ -19,14 +19,22 @@ const lowerMedian = (values: number[]) => [...values].sort(byNumber)[(values.len
 interface Session { day: string; sets: GameSet[] }
 export interface ExerciseLog { templateId: string; title: string; group: MuscleGroup; kind: string; sessions: Session[] }
 
-/** What a lifter usually does, seen from the Monday a fight starts. Uses only workouts before it. */
-export function habitsBefore(workouts: GameWorkout[], weekStart: string, timeZone: string) {
-  const dated = workoutsBetween(workouts, EVER, addDays(weekStart, -1), timeZone).filter(w => w.workout.exercises.some(e => e.sets.length))
-  const since = (days: number) => dated.filter(w => w.day >= addDays(weekStart, -days))
-  const recent = since(HABIT_WEEKS * 7)
+/**
+ * What a lifter usually does, seen from the Monday a fight starts. Uses only workouts before it.
+ * For a boss who comes early, `today` is the day he comes: it counts too, but his half week says nothing about a usual week.
+ */
+export function habitsBefore(workouts: GameWorkout[], weekStart: string, timeZone: string, today = weekStart) {
+  const early = today < weekStart
+  const asOf = early ? today : weekStart
+  const lastDay = early ? today : addDays(weekStart, -1)
+  /** Weeks from here on are not over. */
+  const monday = weekStartOf(asOf)
+  const dated = workoutsBetween(workouts, EVER, lastDay, timeZone).filter(w => w.workout.exercises.some(e => e.sets.length))
+  const since = (days: number) => dated.filter(w => w.day > addDays(lastDay, -days))
+  const recent = dated.filter(w => w.day >= addDays(monday, -7 * HABIT_WEEKS))
   const setsPerDay = new Map<string, number>()
   for (const { day, workout } of recent) setsPerDay.set(day, (setsPerDay.get(day) ?? 0) + workout.exercises.reduce((n, e) => n + e.sets.length, 0))
-  const daysPerWeek = Map.groupBy(setsPerDay.keys(), weekStartOf)
+  const daysPerWeek = Map.groupBy([...setsPerDay.keys()].filter(day => day < monday), weekStartOf)
 
   /** Working sets of one muscle in the last `days`, or of all muscles. Cardio is left out. */
   const setCount = (days: number, group?: MuscleGroup) => since(days).flatMap(w => w.workout.exercises)
@@ -44,6 +52,8 @@ export function habitsBefore(workouts: GameWorkout[], weekStart: string, timeZon
   }
 
   return {
+    /** The day this is seen from. */
+    asOf,
     activeWeeks: daysPerWeek.size,
     /** Training days in a usual week, and working sets on a usual training day. */
     usualDays: median([...daysPerWeek.values()].map(d => d.length)),
@@ -53,7 +63,7 @@ export function habitsBefore(workouts: GameWorkout[], weekStart: string, timeZon
     setCount,
     daysSince(group: MuscleGroup) {
       const last = dated.findLast(w => w.workout.exercises.some(e => e.group === group && e.sets.length))
-      return last ? daysBetween(last.day, weekStart) : null
+      return last ? daysBetween(last.day, asOf) : null
     },
     exercises: [...exercises.values()],
     /** Median over recent weeks that had any training. */
@@ -66,25 +76,25 @@ export function habitsBefore(workouts: GameWorkout[], weekStart: string, timeZon
   }
 
   function weeksWithTraining() {
-    return Array.from({ length: HEALTH_WEEKS }, (_, i) => addDays(weekStart, -7 * (i + 1))).filter(start => daysPerWeek.has(start))
+    return Array.from({ length: HEALTH_WEEKS }, (_, i) => addDays(monday, -7 * (i + 1))).filter(start => daysPerWeek.has(start))
   }
 }
 export type Habits = ReturnType<typeof habitsBefore>
 
 /** Exercises done often before, and then not at all for a while. The most practised one comes first. */
-export function abandoned(h: Habits, weekStart: string, excluded: MuscleGroup[]) {
-  const from = addDays(weekStart, -(RULES.ghostQuietDays + RULES.ghostLookbackDays))
-  const quietFrom = addDays(weekStart, -RULES.ghostQuietDays)
+export function abandoned(h: Habits, excluded: MuscleGroup[]) {
+  const from = addDays(h.asOf, -(RULES.ghostQuietDays + RULES.ghostLookbackDays))
+  const quietFrom = addDays(h.asOf, -RULES.ghostQuietDays)
   return h.exercises
     .filter(e => e.kind !== 'cardio' && !excluded.includes(e.group) && e.sessions.at(-1)!.day < quietFrom)
-    .map(e => ({ ...e, times: e.sessions.filter(s => s.day >= from).length, daysSince: daysBetween(e.sessions.at(-1)!.day, weekStart) }))
+    .map(e => ({ ...e, times: e.sessions.filter(s => s.day >= from).length, daysSince: daysBetween(e.sessions.at(-1)!.day, h.asOf) }))
     .filter(e => e.times >= RULES.ghostTimes)
     .sort((a, b) => b.times - a.times || a.daysSince - b.daysSince || (a.templateId < b.templateId ? -1 : 1))
 }
 
 /** Weighted exercises whose first recent session is still the best one. */
-export function stuck(h: Habits, weekStart: string, excluded: MuscleGroup[]) {
-  const from = addDays(weekStart, -RULES.plateauDays)
+export function stuck(h: Habits, excluded: MuscleGroup[]) {
+  const from = addDays(h.asOf, -RULES.plateauDays)
   return h.exercises.filter(e => e.kind === 'weighted' && !excluded.includes(e.group)).flatMap((e) => {
     const tops = e.sessions.filter(s => s.day >= from).map(s => ({ strength: bestStrength(s.sets), sets: s.sets })).filter(s => s.strength > 0)
       .map(({ strength, sets }) => ({ strength, set: sets.find(s => s.kg && s.reps && estimatedMax(s.kg, s.reps) === strength)! }))

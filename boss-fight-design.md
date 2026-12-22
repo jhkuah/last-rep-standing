@@ -87,6 +87,14 @@ One of the boss's gym buddies is there all week, so every workout has someone to
 - Buddies keep coming after the boss falls. One still standing on Sunday goes home, and
   nothing is lost. Replayed weeks have none.
 
+### When the boss falls
+
+Next week's boss takes his place at once. His deadline is the Sunday after, so workouts
+before Monday can only help. They take at most a quarter of his health, without armour, so
+he cannot fall before Monday. From Monday his week is a normal one. The reasons and the
+simulated results are in
+[the design for it](docs/superpowers/specs/2026-12-22-next-boss-early-design.md).
+
 ### Losing, resting, injuries
 
 - Losing costs nothing. The boss escapes and may return another week.
@@ -231,8 +239,8 @@ and the Count Benchula who dropped that cape.*
 ### Titles
 
 Titles count bosses beaten since connecting. Replayed weeks do not count. They never use
-sets, weight or points. At most one boss falls per week, so no one can train more to
-climb faster.
+sets, weight or points. At most one boss falls per week, also when the next one
+comes early, so no one can train more to climb faster.
 
 | Bosses beaten | Title |
 |---|---|
@@ -284,6 +292,10 @@ To win: 8 leg sets and 9 other sets. One workout can do it.
 [Swap boss]  [Recovery week]
 ```
 
+**Fight, after a win.** A box above the stage shows who fell, his last words, his part and
+a link to the result, until Monday. The next boss stands on the stage, with "Starts Monday"
+instead of the days left.
+
 **Result.** Win or escape, the finishing workout, the part you won with a "Wear it"
 button, and a picture the lifter can download and post. It shows the boss, result and
 week, and how many gym buddies fell. A win picture also shows the fighter and title. Weights appear only if the
@@ -293,8 +305,8 @@ lifter turns them on. Nothing is posted automatically.
 gym buddies, to wear or take off, plus your title and how many wins the next one needs.
 Parts from weeks without a win have their own list below.
 
-**Demo.** A made-up lifter's fight, playable without a Hevy account. Winning gives a
-part to wear, which is forgotten when the page closes.
+**Demo.** A made-up lifter's fight, playable without a Hevy account. It goes on until Sunday
+after a win, so the next boss arrives. Parts are forgotten when the page closes.
 
 ## How it works
 

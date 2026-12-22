@@ -127,12 +127,12 @@ describe('hint, followed to the letter', () => {
 
 describe('winning', () => {
   it('ends the fight', () => {
-    expect(view([tue, thu, sat], '2026-12-26T14:00')).toMatchObject({ won: true, hint: 'Beaten. A new boss comes on Monday.', canSwap: false })
+    expect(view([tue, thu, sat], '2026-12-26T14:00')).toMatchObject({ won: true, hint: 'Beaten. The next boss is on his way.', canSwap: false })
   })
   it('lasts, even when the winning workout is deleted later', () => {
     const v = view([tue, thu], '2026-12-26T14:00', {}, { wonAt: new Date(at('2026-12-26T12:00')) })
     expect(v.score.won).toBe(false)
-    expect(v).toMatchObject({ won: true, hint: 'Beaten. A new boss comes on Monday.', canSwap: false })
+    expect(v).toMatchObject({ won: true, hint: 'Beaten. The next boss is on his way.', canSwap: false })
     expect(LINES.dodger.defeated.map(l => l.slice(0, 5))).toContain(v.line.replace(/^\d+ leg sets?/, '{legSets').slice(0, 5))
   })
 })
@@ -224,5 +224,20 @@ describe('goalLabel', () => {
     const weak = { type: 'exercise', templateId: 'x', title: 'Deadlift (Barbell)' } as const
     expect(goalLabel({ ...legs, weak, goal: { type: 'sets', need: 3 } })).toBe('sets of Deadlift')
     expect(goalLabel({ ...legs, weak, goal: { type: 'lighterSets', need: 3, minReps: 11, belowKg: 80 } })).toBe('lighter sets of Deadlift')
+  })
+})
+
+describe('a boss who came early', () => {
+  const next = { bossId: 'benchula' as const, weekStart: '2026-12-28', weak: { type: 'group' as const, group: 'back' as const }, goal: { type: 'sets' as const, need: 10 }, facts: { chestSets: 40, backSets: 12 }, arrived: tue.startedAt }
+  it('says when his week starts, and never asks for more training', () => {
+    expect(view([tue], '2026-12-22T21:00', next)).toMatchObject({ startsOn: '2026-12-28', won: false, canSwap: true, hint: 'He’s early. A workout before Monday gives you a head start, and rest costs nothing.' })
+    expect(view([tue, thu], '2026-12-24T21:00', { ...next, health: 4000 })).toMatchObject({ startsOn: '2026-12-28', hint: 'That’s a head start. His week begins on Monday.' })
+    expect(view([tue, thu], '2026-12-24T21:00', next)).toMatchObject({ startsOn: '2026-12-28', hint: 'That’s all he takes before Monday. Enjoy the rest.' })
+  })
+  it('counts the head start in what is left during his week', () => {
+    const monday = (over: Partial<FightSetup>) => view([tue, thu], '2026-12-28T09:00', { ...next, ...over })
+    expect(monday({})).toMatchObject({ startsOn: null, daysLeft: 7 })
+    const sets = (hint: string) => Number(/and (\d+) other sets/.exec(hint)![1])
+    expect(sets(monday({}).hint)).toBeLessThan(sets(monday({ arrived: undefined }).hint))
   })
 })

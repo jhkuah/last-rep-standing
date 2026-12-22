@@ -98,6 +98,15 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - the invite code ignores capitals — a judge who types it differently was refused without a reason — a code is slightly easier to guess, which only costs account slots.
 - settings show a choice at once and take it back if it was not saved, as the fighter's look already did — ticking two muscles quickly on a slow connection lost the first one — none.
 
+## The next boss comes at once
+
+- a head start takes at most a quarter of his health, not half as first proposed — at half, simulated lifters who ignored his weak spot won 58% of the weeks after a head start, so armour meant little; at a quarter it is under 35% — one normal workout usually fills it, and more before Monday gains nothing on him.
+- the days and the gym buddies on the fight page stay this week's while the next boss is on stage — the week is not over — his own damage is shown only in his health bar and next to the workouts that hit him.
+- he is picked from what was logged up to the day he comes, and that half week does not count as a usual one — otherwise a short week would make him too weak — someone in their third week meets the Gymtimidator once more.
+- Swap boss, Recovery week and leaving out a muscle work on him before Monday — after a win there was nothing left to change — using one early uses it for his week.
+- someone who had already won this week when this went live gets the next boss when they open the game.
+- his fall is shown in the box, not on stage — the next one is already there — the hit animation of the winning workout is not seen.
+
 ## Small things left for later
 
 - a custom exercise whose muscle is changed in Hevy keeps its old muscle here until another unknown exercise makes us read the list again.
@@ -109,5 +118,4 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - leaving a muscle out and putting it back gives a new boss without using the weekly swap.
 - the invite code is part of a web address when connecting, so it can appear in browser history and the host's request log.
 - look changes made in the same instant, faster than the screen redraws, keep only the last one. Nobody can tap that fast.
-- after a win in the demo, the next gym buddy says he waits for a training day, but the demo week is over.
 - next to a long part name on a phone, the "Wear it" button moves to its own line.

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { createFight } from '#shared/game/bosses'
+import { bossName, createFight } from '#shared/game/bosses'
 import { buddiesFor, buddySeedFor } from '#shared/game/buddies'
 import { addDays, weekStartOf } from '#shared/game/calendar'
 import { DEMO_SEED, DEMO_ZONE, demoReplays, demoSession, demoWorkouts } from '#shared/game/demo'
 import { dress, fighterFigure, type LootPart, pickBuddyLoot, pickLoot, startingLook, titleFor } from '#shared/game/rewards'
-import type { GameWorkout } from '#shared/game/types'
+import type { FightSetup, GameWorkout } from '#shared/game/types'
 import { toFightView } from '#shared/game/view'
 
 useHead({ title: 'Demo fight | Last Rep Standing' })
@@ -24,9 +24,19 @@ const logged = ref<GameWorkout[]>([])
 const wearing = ref<number[]>([])
 const clock = (dayIndex: number, hour: number) => new Date(`${addDays(monday, dayIndex)}T${String(hour).padStart(2, '0')}:00:00Z`)
 
-const view = computed(() => toFightView(setup, [...history, ...logged.value], {
+const show = (fight: FightSetup) => toFightView(fight, [...history, ...logged.value], {
   recovery: false, now: clock(day.value, 12), unit: 'kg', swapped: true, wonAt: null, recoveryFrom: null,
-}))
+})
+const view = computed(() => show(setup))
+/** Next week's boss. He comes when this one falls. */
+const next = computed(() => {
+  const arrived = logged.value.find(w => w.id === view.value.score.finisherId)?.startedAt
+  return arrived ? show(createFight({
+    workouts: [...history, ...logged.value], weekStart: addDays(monday, 7), timeZone: DEMO_ZONE, excluded: [], previousBossId: setup.bossId, skip: [], seedKey: DEMO_SEED,
+    today: arrived.slice(0, 10), arrived,
+  })) : null
+})
+const stage = computed(() => next.value ?? view.value)
 const buddies = computed(() => buddiesFor(setup, view.value.score, { recovery: false, seed: buddySeedFor(DEMO_SEED, monday), bossWon: view.value.won }))
 const loot = computed(() => {
   const parts: LootPart[] = []
@@ -35,12 +45,11 @@ const loot = computed(() => {
   return parts.map(part => ({ ...part, worn: wearing.value.includes(part.buddy) }))
 })
 const fighter = computed(() => dress(fighterFigure(startingLook(FIGHTER_SEED)), loot.value.filter(l => l.worn)))
-const over = computed(() => view.value.won || !view.value.daysLeft)
+const over = computed(() => !view.value.daysLeft)
 
 function log(kind: 'legs' | 'push') {
   logged.value.push(demoSession(kind, clock(day.value, 10)))
-  // stay on the winning day, so the day list ends with the workout that won
-  if (!view.value.won) day.value++
+  day.value++
 }
 function wear({ buddy, slot }: LootPart, on: boolean) {
   const others = loot.value.filter(l => l.worn && l.slot !== slot).map(l => l.buddy)
@@ -58,15 +67,15 @@ function startAgain() {
     <p class="max-w-prose px-4">
       A made-up lifter's week. Pick what they do each day and watch the boss and his gym buddies. In the real game your own Hevy workouts do this.
     </p>
+    <BeatenBoss :view="next && view">
+      <template v-for="part in loot" :key="part.buddy"><WearPart v-if="!part.buddy" :part="part" @wear="on => wear(part, on)" /></template>
+    </BeatenBoss>
     <div class="grid lg:grid-cols-[3fr_2fr]">
-      <FightStage :view="view" :fighter="fighter" :fighter-label="fighterLabel({ loot })" :title="titleFor(view.won ? 1 : 0).title" />
+      <FightStage :key="stage.setup.weekStart" :view="stage" :fighter="fighter" :fighter-label="fighterLabel({ loot })" :title="titleFor(view.won ? 1 : 0).title" />
       <div class="panel on-card grid content-start gap-5">
-        <FightBars :view="view" />
-        <p class="text-lg font-medium" aria-live="polite">{{ view.hint }}</p>
+        <FightBars :view="stage" />
+        <p class="text-lg font-medium" aria-live="polite">{{ stage.hint }}</p>
 
-        <div v-if="view.won" class="grid gap-3 border-2 border-card-ink p-3">
-          <template v-for="part in loot" :key="part.buddy"><WearPart v-if="!part.buddy" :part="part" @wear="on => wear(part, on)" /></template>
-        </div>
         <div v-if="!over" class="grid gap-2">
           <button type="button" class="button button-main" @click="log('legs')">Log a leg workout</button>
           <button type="button" class="button" @click="log('push')">Log a push workout</button>
@@ -75,7 +84,7 @@ function startAgain() {
         <button v-else type="button" class="button" @click="startAgain">Start again</button>
 
         <BuddyBox :buddies="buddies" :damage="view.score.fullDamage" />
-        <DayLog :days="view.score.days" unit="kg" :beaten="buddies.beaten">
+        <DayLog :days="view.score.days" unit="kg" :beaten="buddies.beaten" :early="next && { name: bossName(next.setup), headStart: next.score.headStart }">
           <template #part="{ buddy }">
             <template v-for="part in loot" :key="part.buddy"><WearPart v-if="part.buddy === buddy" :part="part" @wear="on => wear(part, on)" /></template>
           </template>

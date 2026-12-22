@@ -171,3 +171,39 @@ describe('odd logs', () => {
     expect(score(open, history, { now: '2026-12-20T12:00' }).days).toEqual([])
   })
 })
+
+describe('a head start', () => {
+  /** Next week's boss, who came when `tue` beat this week's. */
+  const tue = workout('2026-12-22T18:00', [squat(5)])
+  const next: FightSetup = { ...legs, bossId: 'benchula', weekStart: '2026-12-28', weak: { type: 'group', group: 'back' }, goal: { type: 'sets', need: 10 }, health: 1000, arrived: tue.startedAt }
+  const fri = workout('2026-12-25T18:00', [row(5)])
+  const saturday = workout('2026-12-26T18:00', [row(10)])
+
+  it('comes only from workouts after the winning one, in full, and leaves armour for Monday', () => {
+    const s = score(next, [...history, tue, fri], { now: '2026-12-25T21:00' })
+    // 5 weak-spot sets and the first workout after a rest day
+    expect(s).toMatchObject({ headStart: { damage: 220, byWorkout: { [fri.id]: 220 }, full: false }, damage: 220, fullDamage: 220, healthLeft: 780, days: [], won: false, goal: { have: 0, broken: false } })
+  })
+  it('stops at a quarter of his health, however much is logged', () => {
+    const s = score(next, [...history, tue, fri, saturday], { now: '2026-12-27T21:00' })
+    expect(s.headStart).toEqual({ damage: 250, byWorkout: { [fri.id]: 220, [saturday.id]: 30 }, full: true })
+    expect(s).toMatchObject({ healthLeft: 750, won: false })
+    expect(score(next, [...history, tue, fri, saturday], { now: '2026-12-27T21:00', recovery: true })).toMatchObject({ health: 500, headStart: { damage: 125 }, healthLeft: 375, won: false })
+  })
+  it('stays off his health during his week, next to damage that armour still halves', () => {
+    const mon = workout('2026-12-28T18:00', [bench(10)])
+    const s = score(next, [...history, tue, fri, mon], { now: '2026-12-28T21:00' })
+    const alone = score({ ...next, arrived: undefined }, [...history, tue, fri, mon], { now: '2026-12-28T21:00' })
+    expect(alone.headStart).toBeNull()
+    expect(s.damage).toBe(alone.damage + 220)
+    expect(s.fullDamage).toBe(alone.fullDamage + 220)
+    expect(s.days).toEqual(alone.days)
+  })
+  it('counts towards the win, which still belongs to a workout of his week', () => {
+    const mon = workout('2026-12-28T18:00', [row(10)])
+    const wed = workout('2026-12-30T18:00', [row(10)])
+    const all = [...history, tue, fri, mon, wed]
+    expect(score({ ...next, health: 1040 }, all, { now: '2026-12-30T21:00' })).toMatchObject({ won: true, finisherId: wed.id })
+    expect(score({ ...next, health: 1040, arrived: undefined }, all, { now: '2026-12-30T21:00' }).won).toBe(false)
+  })
+})

@@ -1,6 +1,6 @@
 import { addDays, localDay } from './calendar'
 import { RULES } from './rules'
-import type { Crit, DayScore, FightSetup, GameExercise, GameSet, GameWorkout, Goal, WeakSpot, WeekScore } from './types'
+import type { Crit, DayScore, FightSetup, GameExercise, GameSet, GameWorkout, Goal, HeadStart, WeakSpot, WeekScore } from './types'
 
 const DAY = 86_400_000
 const TOLERANCE = 1e-6
@@ -122,7 +122,23 @@ function tally(weekStart: string, weak: WeakSpot, goal: Goal, workouts: GameWork
 export const rawDamage = (weekStart: string, weak: WeakSpot, workouts: GameWorkout[], setLimit: number, timeZone: string) =>
   tally(weekStart, weak, null, workouts, setLimit, timeZone, RULES.floor).total
 
-/** Scores a fight's week. `workouts` must include the 28 days before it, for personal bests. */
+/** Workouts between the last boss's fall and this one's week. Armour is not up yet, but there is a limit. */
+function headStartFor({ arrived, weekStart, timeZone, weak, setLimit }: FightSetup, workouts: GameWorkout[], health: number, floor: number): HeadStart | null {
+  if (!arrived) return null
+  const weekBefore = addDays(weekStart, -7)
+  const { byWorkout } = tally(weekBefore, weak, null, workouts, setLimit, timeZone, floor)
+  const most = Math.floor(health * RULES.headStart)
+  const result: HeadStart = { damage: 0, byWorkout: {}, full: false }
+  for (const { workout } of workoutsBetween(workouts, weekBefore, addDays(weekStart, -1), timeZone)) {
+    if (Date.parse(workout.startedAt) <= Date.parse(arrived)) continue
+    const damage = Math.min(byWorkout.get(workout.id)!, most - result.damage)
+    result.byWorkout[workout.id] = damage
+    result.damage += damage
+  }
+  return { ...result, full: result.damage >= most }
+}
+
+/** Scores a fight's week. `workouts` must include the 28 days before it, for personal bests, and a week more for a head start. */
 export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery, now }: { recovery: boolean; now: Date }): WeekScore {
   const { weekStart, timeZone, weak, setLimit } = setup
   const lastDay = addDays(weekStart, 6)
@@ -131,12 +147,15 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
   const health = recovery ? Math.round(setup.health * RULES.recoveryHealth) : setup.health
   const started = workouts.filter(w => Date.parse(w.startedAt) <= now.getTime())
   const week = workoutsBetween(started, weekStart, lastDay, timeZone)
+  const floor = recovery ? RULES.recoveryFloor : RULES.floor
+  const headStart = headStartFor(setup, started, health, floor)
+  const early = headStart?.damage ?? 0
 
   const resultFor = (list: GameWorkout[]) => {
-    const t = tally(weekStart, weak, goal, list, setLimit, timeZone, recovery ? RULES.recoveryFloor : RULES.floor)
+    const t = tally(weekStart, weak, goal, list, setLimit, timeZone, floor)
     const broken = !goal || t.have >= goal.need
     const shown = (full: number) => (broken ? full : Math.floor(full / 2))
-    return { ...t, broken, shown, damage: shown(t.total) }
+    return { ...t, broken, shown, damage: early + shown(t.total) }
   }
   const { byWorkout, crits, trainingDays, sets, have, total, broken, shown, damage } = resultFor(started)
   const won = damage >= health
@@ -158,7 +177,7 @@ export function scoreWeek(setup: FightSetup, workouts: GameWorkout[], { recovery
     finisherId = week.find((_, i) => resultFor(upTo(i + 1)).damage >= health)?.workout.id ?? null
   }
   return {
-    days, over: today > lastDay, fullDamage: total, damage, health, healthLeft: Math.max(0, health - damage),
+    days, over: today > lastDay, fullDamage: early + total, damage, health, healthLeft: Math.max(0, health - damage), headStart,
     goal: goal && { need: goal.need, have, broken }, won, finisherId,
   }
 }

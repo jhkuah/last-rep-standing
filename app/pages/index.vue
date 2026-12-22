@@ -45,7 +45,7 @@ const bosses = (Object.keys(SEEDS) as BossId[]).map(id => ({ id, name: BOSS_NAME
       </div>
       <div>
         <h2 class="mb-2 text-2xl">You keep his shorts</h2>
-        <p>Dress your fighter in what you win. Beaten bosses earn you titles. Lose, and it costs you nothing. There is a new boss on Monday either way.</p>
+        <p>Dress your fighter in what you win. Beaten bosses earn you titles. When one falls, the next walks in, and later workouts give you a head start on him. Lose, and it costs you nothing.</p>
       </div>
     </section>
   </div>

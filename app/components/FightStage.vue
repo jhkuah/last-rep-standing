@@ -18,6 +18,7 @@ const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' 
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h1 id="boss-name" class="text-4xl sm:text-5xl lg:text-6xl">{{ name }}</h1>
       <p v-if="view.won" class="font-pixel text-2xl font-bold">Defeated</p>
+      <p v-else-if="view.startsOn" class="font-medium">Starts Monday</p>
       <p v-else-if="view.daysLeft" class="font-medium">{{ view.daysLeft }} {{ view.daysLeft === 1 ? 'day' : 'days' }} left</p>
       <p v-else class="font-pixel text-2xl font-bold">Escaped</p>
     </div>
@@ -27,7 +28,7 @@ const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' 
         <FigureSprite :figure="fighter" :label="fighterLabel" class="w-full" />
         <figcaption class="pt-1 text-center font-pixel font-medium text-white">{{ title }}</figcaption>
       </figure>
-      <figure class="w-48 shrink-0 pb-7 max-[359px]:-ml-8 sm:w-72 lg:w-96">
+      <figure class="w-48 shrink-0 pb-7 max-[359px]:-ml-8 sm:w-72 lg:w-96" :class="{ 'walks-in': view.startsOn }">
         <FigureSprite :figure="boss" :pose="pose" :label="`${name}, ${view.won ? 'defeated' : 'standing'}`" class="w-full" />
       </figure>
     </div>
@@ -48,4 +49,8 @@ const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' 
   /* stepped corners, like the figures */
   clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px);
 }
+/* a boss who comes early walks in, in steps like the rest of his movements */
+.walks-in { animation: walk-in 0.9s steps(6, end); }
+@keyframes walk-in { from { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) { .walks-in { animation: none; } }
 </style>

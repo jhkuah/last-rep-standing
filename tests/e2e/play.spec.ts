@@ -135,10 +135,20 @@ test('someone without workouts meets the Gymtimidator, can win, and dresses thei
 
   await app.save(user, 'full')
   await refocus(page)
-  await expect(page.getByText('Defeated', { exact: true })).toBeVisible()
+  const won = page.getByRole('region', { name: 'You beat The Gymtimidator' })
+  await expect(won).toBeVisible()
   await expect(page.getByText('Regular')).toBeVisible()
-  await expect(page.getByRole('button', { name: /Recovery week/ })).toHaveCount(0)
-  await page.getByRole('link', { name: 'See your result' }).click()
+  // the one after him is here, and this month's Recovery week was for the last one
+  await expect(page.getByText('Starts Monday')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start Recovery week' })).toBeDisabled()
+  const full = await health(page)
+  await app.save(user, 'full')
+  await refocus(page)
+  await expect.poll(() => health(page)).toBeLessThan(full)
+  await expect(page.getByText('That’s a head start. His week begins on Monday.')).toBeVisible()
+  await expect(page.getByText('A head start on The Gymtimidator')).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  await won.getByRole('link', { name: 'See your result' }).click()
 
   await expect(boss(page, 'You beat The Gymtimidator')).toBeVisible()
   await expect(page.getByText('Full body')).toBeVisible()
@@ -159,6 +169,19 @@ test('someone without workouts meets the Gymtimidator, can win, and dresses thei
   await trophies.getByRole('button', { name: 'Take off' }).click()
   await expect(fighter(page)).toHaveAccessibleName('Your fighter')
   expect(await picture(page)).toBe(bare)
+})
+
+test('a boss who came early can be swapped and rested before his week', async ({ page, app }) => {
+  await play(page, app, 'early')
+  await answer(page, (view) => {
+    view.beaten = { ...view.fight!, won: true, canSwap: false, line: 'Fine.' }
+    view.fight = { ...view.fight!, startsOn: '2030-01-07', canSwap: true, setup: { ...view.fight!.setup, bossId: 'benchula', seed: 7 } }
+  })
+  await openFight(page, 'Count Benchula')
+  await expect(page.getByText('Starts Monday')).toBeVisible()
+  await expect(page.getByText('days left')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Swap boss' })).toBeEnabled()
+  await expect(page.getByText('Taking it easy next week?')).toBeVisible()
 })
 
 test('the picture can be downloaded, with weights only on request', async ({ page, app }) => {
@@ -230,7 +253,7 @@ test('a gym buddy falls to one workout, and his part stays wearable while the bo
   await refocus(page)
   await expect(box).toContainText(`You beat ${name}`)
   await expect(box).toContainText('here for your next training day')
-  await expect(page.getByText('Defeated', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /^You beat/ })).toHaveCount(0)
   const log = page.getByRole('listitem').filter({ hasText: new RegExp(`^Beat ${name}`) })
   await log.getByRole('button', { name: 'Wear it' }).click()
   await expect(fighter(page)).toHaveAccessibleName(/wearing/)

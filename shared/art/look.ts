@@ -61,7 +61,7 @@ export const toRgb = (hex: string) => [1, 3, 5].map(i => Number.parseInt(hex.sli
 export const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v + (b[i]! - v) * t) as Rgb
 const toHex = (c: Rgb) => `#${c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`
 /** How different two colours look, giving green the most weight, as eyes do. */
-const distance = (a: string, b: string) => {
+export const distance = (a: string, b: string) => {
   const [p, q] = [toRgb(a), toRgb(b)]
   return Math.sqrt(2 * (p[0] - q[0]) ** 2 + 4 * (p[1] - q[1]) ** 2 + 3 * (p[2] - q[2]) ** 2)
 }
@@ -71,8 +71,11 @@ const vivid = (hex: string) => {
   return high - low > 95 && high > 120 && (high + low) / 2 < 205 && (high + low) / 2 > 60
 }
 
-/** Human skin and hair, and random hex colours for clothes. A clothes colour is rolled again until it stands out. */
-export function rollColours(seed: number, bossId: BossId | null): Colours {
+/**
+ * Human skin and hair, and random hex colours for clothes. A clothes colour is rolled again until it stands out.
+ * `chosen` is for the fighter, whose skin and hair the player picks.
+ */
+export function rollColours(seed: number, bossId: BossId | null, chosen?: Pick<Colours, 'skin' | 'hair'>): Colours {
   const random = randomFrom(seed ^ 0x5BD1E995)
   const roll = (ok: (hex: string) => boolean) => {
     const next = () => `#${Math.floor(random() * 0x1000000).toString(16).padStart(6, '0')}`
@@ -82,9 +85,9 @@ export function rollColours(seed: number, bossId: BossId | null): Colours {
   }
   const tone = random() * (SKIN_TONES.length - 1)
   const lighter = Math.floor(tone)
-  const skin = toHex(mix(toRgb(SKIN_TONES[lighter]!), toRgb(SKIN_TONES[lighter + 1]!), tone - lighter))
+  const skin = chosen?.skin ?? toHex(mix(toRgb(SKIN_TONES[lighter]!), toRgb(SKIN_TONES[lighter + 1]!), tone - lighter))
   const natural = HAIR_TONES[Math.floor(random() * HAIR_TONES.length)]!
-  const hair = bossId === 'snowman' ? SNOW : distance(natural, skin) > 110 ? natural : '#c99a4b'
+  const hair = chosen?.hair ?? (bossId === 'snowman' ? SNOW : distance(natural, skin) > 110 ? natural : '#c99a4b')
   const top = roll(h => vivid(h) && distance(h, skin) > 200 && distance(h, WALL) > 170)
   const bottoms = roll(h => distance(h, top) > 190 && distance(h, skin) > 170 && distance(h, FLOOR) > 120)
   const accent = roll(h => vivid(h) && distance(h, top) > 230 && distance(h, skin) > 190 && distance(h, bottoms) > 150)

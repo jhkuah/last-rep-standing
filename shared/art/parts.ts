@@ -195,6 +195,9 @@ const ARMS: Record<string, Arms> = {
   bar: { left: (x, y) => [[x, y], [x - 5, y + 6], [x - 6, y - 3]], barbell: true },
 }
 
+/** Arm poses that hold something, which can be won. The others are just poses. */
+export const HELD = ['bells', 'shaker', 'phone', 'bar']
+
 export interface Body { top: number; build: Build; shoulder: number; torso: Layer }
 /** Drawn partly `behind` the body and partly in `front` of it. */
 const EXTRA: Record<string, (behind: Layer, front: Layer, body: Body) => unknown> = {

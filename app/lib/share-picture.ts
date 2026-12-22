@@ -114,13 +114,18 @@ export async function drawSharePicture(canvas: HTMLCanvasElement, fight: PastFig
   c.fillStyle = FLOORS[fight.gym]!
   c.fillRect(0, FLOOR_TOP, W, H - FLOOR_TOP)
 
+  // whoever stands is as tall as the words above leave room for, in whole steps so that all pixels stay the same size
+  const stand = (figure: Figure, middle: number, bottom: number, tallest: number) => {
+    const size = Math.min(tallest, Math.floor((bottom - y) / SIZE) * SIZE)
+    drawFigure(c, figure, 'ready', middle - size / 2, bottom, size)
+  }
   const boss = buildFoe(fight)
   if (fight.won) {
     drawFigure(c, boss, 'defeated', 424, 1140, 640)
-    drawFigure(c, fighter, 'ready', -100, 1160, 704)
+    stand(fighter, 252, 1160, 704)
   }
   else {
-    drawFigure(c, boss, 'ready', (W - 768) / 2, 1150, 768)
+    stand(boss, W / 2, 1150, 768)
   }
 
   c.fillStyle = '#fff'

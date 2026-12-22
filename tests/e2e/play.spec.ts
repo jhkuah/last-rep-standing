@@ -280,6 +280,42 @@ for (const won of [true, false]) {
   })
 }
 
+test('nobody stands in front of the words on the picture', async ({ page, app }) => {
+  await play(page, app, 'poser')
+  const { trophies, lastFight } = await game(page)
+  await answer(page, (view) => {
+    for (const f of [view.trophies[0]!, view.lastFight!]) {
+      // as many lines as a picture can have
+      Object.assign(f, { bossId: 'gymtimidator', name: 'The Gymtimidator', clears: f.won, finisherTitle: 'Full body', finisher: { title: 'Bench Press (Barbell)', kg: 80, reps: 9, seconds: null } })
+      view.fighter.loot.push({ ...view.fighter.loot[0]!, weekStart: f.weekStart, buddy: 1 })
+    }
+  })
+  await page.addInitScript(() => {
+    const words = Object.assign(window, { words: {} as Record<string, number[]> }).words
+    const fillText = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+      words[text] = [x, y, this.measureText(text).width, parseInt(this.font.split(' ')[1]!)]
+      fillText.call(this, text, x, y)
+    }
+  })
+  for (const [week, last] of [[trophies[0]!.weekStart, 'Title: Rookie'], [lastFight!.weekStart, 'There is always another Monday.']]) {
+    await page.goto(`/result/${week}`, { waitUntil: 'networkidle' })
+    const picture = page.getByRole('img', { name: /^Picture to share: .*Gymtimidator.*gym budd/ })
+    await expect(picture).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Download picture' })).toBeVisible()
+    const covered = await picture.evaluate((canvas: HTMLCanvasElement) => {
+      const lines = Object.entries((window as never as { words: Record<string, number[]> }).words).filter(([, [, y]]) => y! < canvas.height / 2)
+      return {
+        lines: lines.map(([text]) => text),
+        // white words on red have no dark dots, and every figure has a dark outline
+        hidden: lines.filter(([, [x, y, width, height]]) => canvas.getContext('2d')!.getImageData(x!, y!, width!, height!).data.some((v, i) => i % 4 === 0 && v < 150)).map(([text]) => text),
+      }
+    })
+    expect(covered.lines).toContain(last)
+    expect(covered.hidden).toEqual([])
+  }
+})
+
 test('a week without a result says so', async ({ page, app }) => {
   await play(page, app, 'lost')
   for (const week of ['2020-01-06', 'nonsense']) {

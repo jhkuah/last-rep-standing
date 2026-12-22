@@ -135,3 +135,4 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 ## First days live
 
 - a page left in view also asks Hevy for edits and deletions, at most every 2 minutes — Hevy reports only new workouts, so a deleted one kept counting until the lifter came back to the page — about one request to Hevy per open page every 2 minutes; some 360 pages in view at once would use up the 900 requests we allow ourselves in 5 minutes, and reads would then wait their turn.
+- on the picture to share, whoever stands shrinks in whole pixel steps when there are many lines above — after a cleared gym the fighter's head hid "Title" and "Critical hit" — he is a little smaller on the biggest wins.

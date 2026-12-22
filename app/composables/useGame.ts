@@ -10,6 +10,8 @@ const status = (error: unknown) => (error as { statusCode?: number }).statusCode
 let newest = 0
 /** Changes go one after the other, so the server ends with the last one. */
 let queue: Promise<unknown> = Promise.resolve()
+/** The game as the server last told it. A change that could not be saved goes back to this. */
+let known: GameView | null = null
 
 /** The signed-in lifter's game. Pages that use it need the `lifter` middleware. */
 export function useGame() {
@@ -25,6 +27,8 @@ export function useGame() {
     if (path !== '/api/sync') queue = answer.catch(() => {})
     try {
       const view = await answer
+      // answers in the queue arrive in order, but a sync may have read the game before a change
+      if (path !== '/api/sync' || mine === newest) known = view
       if (mine !== newest) return false
       game.value = view
       return true
@@ -50,23 +54,31 @@ export function useGame() {
     }
   }
 
-  async function setLook(look: FighterLook) {
-    const before = game.value
-    if (!before) return false
-    const { fighter } = before
-    game.value = { ...before, fighter: { ...fighter, look, figure: dress(fighterFigure(look), fighter.loot.filter(l => l.worn)) } }
-    const done = await change('/api/fighter', 'PATCH', { look })
-    if (!done && toRaw(game.value?.fighter.look) === toRaw(look)) game.value = before
+  /** Shows a change at once, and takes it back if it could not be saved. */
+  async function show(view: GameView, path: string, body: Record<string, unknown>) {
+    known ??= toRaw(game.value)
+    game.value = view
+    const done = await change(path, 'PATCH', body)
+    // when a later change is on screen already, its own answer decides
+    if (!done && toRaw(game.value) === view) game.value = known
     return done
   }
 
+  async function setLook(look: FighterLook) {
+    if (!game.value) return false
+    const { fighter } = game.value
+    return show({ ...game.value, fighter: { ...fighter, look, figure: dress(fighterFigure(look), fighter.loot.filter(l => l.worn)) } }, '/api/fighter', { look })
+  }
+
+  const setSettings = async (settings: { unit?: 'kg' | 'lb'; excluded?: MuscleGroup[] }) =>
+    !!game.value && show({ ...game.value, ...settings }, '/api/settings', settings)
+
   return {
-    game, problem, ask, setLook,
+    game, problem, ask, setLook, setSettings,
     swap: () => change('/api/fight/swap', 'POST'),
     setRecovery: (on: boolean) => change('/api/fight/recovery', 'POST', { on }),
     /** `buddy` is the number of the gym buddy who left the part, or 0 for the boss. */
     wear: (weekStart: string, worn: boolean, buddy = 0) => change('/api/fighter', 'PATCH', { weekStart, buddy, worn }),
-    setSettings: (settings: { unit?: 'kg' | 'lb'; excluded?: MuscleGroup[] }) => change('/api/settings', 'PATCH', settings),
   }
 }
 

@@ -41,7 +41,7 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 
 - DATABASE_URL may be empty only when PUBLIC_URL is a localhost address — a hosted server loses local files with each version, so a missing database must stop the start — none.
 - HEVY_API_BASE or HEVY_AUTH_BASE set to a non-local address stops the start instead of being ignored — louder is safer for a setting that decides where secrets go — none.
-- `unauthorized_client` is treated like `invalid_client` (our app's fault, nobody loses data) — same meaning for the lifter — if Hevy uses it for revoked access, that lifter's data is not deleted automatically.
+- `unauthorized_client` is treated like `invalid_client` (our app's fault, nobody loses data) — same meaning for the lifter — none: real Hevy answers `invalid_grant` for revoked access (checked 22 December 2026).
 - a request refused twice with 401, even with new tokens, means connecting again — the alternative is retrying forever — deletion still waits 7 days.
 - notes, descriptions and routine ids are not stored (StoredWorkout) — the game does not use them — none.
 - added LifterGoneError for a lifter who disconnects during a request — Task 10 needs it — none.

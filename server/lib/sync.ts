@@ -15,7 +15,7 @@ const RECENT = 3 * DAY
 async function readNews(hevy: HevyClient, lifterId: string, syncedAt: Date | null, now: Date, ids: string[]) {
   if (!syncedAt) return { changed: await hevy.workoutsSince(lifterId, new Date(now.getTime() - KEEP)), deleted: [] }
   const events = await hevy.eventsSince(lifterId, new Date(syncedAt.getTime() - OVERLAP))
-  // Hevy does not say whether new workouts appear in events, so look at the latest ones too
+  // New workouts did appear in events when checked in December 2026, but Hevy does not promise it, so look at the latest ones too
   const recent = await hevy.workoutsSince(lifterId, new Date(Math.min(now.getTime() - RECENT, syncedAt.getTime() - DAY)))
   const named = await Promise.all(ids.map(id => hevy.workout(lifterId, id)))
   return {

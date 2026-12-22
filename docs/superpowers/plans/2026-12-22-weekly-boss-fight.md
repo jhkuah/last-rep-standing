@@ -46,8 +46,9 @@
 | Lifter travels mid-week | Each fight keeps the time zone it started with |
 | Hevy does not document its error for revoked access | Any 400/401 when refreshing, `invalid_grant` included, shows "Connect again". Reconnecting within 7 days restores everything; after that the lifter is deleted. `invalid_client` deletes nothing, because it means our secret is wrong. (Review D5) |
 | Hevy's documented exercise types differ from its catalogue | Checked 22 December 2026: built-in exercises use `bodyweight_weighted`, `bodyweight_assisted` and `short_distance_weight`. The documented names `bodyweight_reps` and `bodyweight_assisted_reps` are accepted too. |
-| Order of `/v1/workouts` is not documented | Reading stops early only on a page that itself runs from new to old, so either order works |
-| New workouts may not appear in `/v1/workouts/events` | Not checked yet (Task 9, step 0). Until then every sync also reads workouts that started in the last 3 days. |
+| Order of `/v1/workouts` is not documented | Reading stops early only on a page that itself runs from new to old, so either order works. Checked on real Hevy 22 December 2026: newest first. |
+| New workouts may not appear in `/v1/workouts/events` | Checked on real Hevy 22 December 2026: they do. Every sync still reads workouts that started in the last 3 days, because Hevy does not promise it. |
+| Hevy does not document what a used or revoked refresh token answers | Checked on real Hevy 22 December 2026: both give `400 invalid_grant`, so they cannot be told apart and waiting 7 days before deleting is right. Using a token twice does not end the newer one. |
 
 ## File map
 

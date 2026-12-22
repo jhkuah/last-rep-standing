@@ -78,6 +78,11 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 
 - README.md and railway.json written before the hosting go-ahead — they need nothing from the user — small changes possible after the first deploy.
 
+## After the first real account
+
+- exercises missing from Hevy's list are asked for one by one — a real account had a custom chest exercise that Hevy leaves out of its list but still returns by name — a few more requests the first time.
+- a boss may fall in a single workout for someone who trains twice a week or less (9 to 31% of simulated weeks when aiming, never for those who train more) — more health would stop that but cut the wins of irregular lifters from 54% to 28% — some short weeks with nothing left to beat.
+
 ## Small things left for later
 
 - a custom exercise whose muscle is changed in Hevy keeps its old muscle here until another unknown exercise makes us read the list again.

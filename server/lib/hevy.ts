@@ -14,6 +14,8 @@ export interface HevyClient {
   workout(lifterId: string, id: string): Promise<HevyWorkout | null>
   eventsSince(lifterId: string, since: Date): Promise<HevyEvent[]>
   templates(lifterId: string): Promise<HevyTemplate[]>
+  /** One exercise, also when the list leaves it out. Null when Hevy does not have it or will not show it. */
+  template(lifterId: string, id: string): Promise<HevyTemplate | null>
 }
 
 /** Hevy no longer accepts our tokens for this lifter. Connecting again fixes it. */
@@ -108,14 +110,14 @@ export function createHevy({ db, config, fetch = globalThis.fetch, now = () => n
     })
   }
 
-  /** Null when Hevy answers 404. */
-  async function get<T>(lifterId: string, path: string): Promise<T | null> {
+  /** Null when Hevy answers with one of the `absent` statuses. */
+  async function get<T>(lifterId: string, path: string, absent = [404]): Promise<T | null> {
     let token = await accessToken(lifterId)
     for (let tries = 1; ; tries++) {
       await turn()
       const { status, body } = await send(`${config.hevyApiBase}${path}`, { headers: { Authorization: `Bearer ${token}` } })
       if (status === 200 && body) return body as T
-      if (status === 404) return null
+      if (absent.includes(status)) return null
       if (status !== 401) throw new HevyUnavailableError(`Hevy answered ${status}`)
       if (tries === 2) throw new ReconnectError('Hevy no longer accepts this connection')
       token = await accessToken(lifterId, token)
@@ -156,5 +158,6 @@ export function createHevy({ db, config, fetch = globalThis.fetch, now = () => n
     workout: (lifterId, id) => get(lifterId, `/v1/workouts/${encodeURIComponent(id)}`),
     eventsSince: (lifterId, since) => all(lifterId, '/v1/workouts/events', 'events', { pageSize: '10', since: since.toISOString() }),
     templates: lifterId => all(lifterId, '/v1/exercise_templates', 'exercise_templates', { pageSize: '100' }),
+    template: (lifterId, id) => get(lifterId, `/v1/exercise_templates/${encodeURIComponent(id)}`, [400, 403, 404, 410]),
   }
 }

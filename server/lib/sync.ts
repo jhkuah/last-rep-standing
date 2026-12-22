@@ -53,8 +53,11 @@ export async function syncLifter(deps: Deps, lifterId: string, now: Date, ids: s
     for (const { id, updated } of had) if (Date.parse(updated) >= Date.parse(news.get(id)!.updated_at)) news.delete(id)
 
     const known = await knownExercises(db, lifterId)
-    const unknown = [...news.values()].some(w => w.exercises.some(e => !known.has(e.exercise_template_id)))
-    const list = unknown ? await hevy.templates(lifterId) : []
+    const unknown = new Set([...news.values()].flatMap(w => w.exercises.map(e => e.exercise_template_id)).filter(id => !known.has(id)))
+    const list = unknown.size ? await hevy.templates(lifterId) : []
+    // Hevy leaves some of a lifter's own exercises out of its list
+    for (const { id } of list) unknown.delete(id)
+    list.push(...(await Promise.all([...unknown].map(id => hevy.template(lifterId, id)))).filter(t => t !== null))
 
     const written = await withLifter(db, lifterId, async (tx) => {
       if (list.length) {

@@ -176,12 +176,40 @@ describe('exercises', () => {
     expect(rows.templates.find(t => t.id === 'mine')!.lifterId).toBe(id)
     expect(rows.templates.filter(t => t.lifterId === null)).toHaveLength(user.templates.length - 1)
   })
-  it('ask once, not at every sync, for an exercise Hevy no longer lists', async () => {
+  it('are asked for by name when Hevy leaves them out of its list', async () => {
+    const w = await testWorld()
+    const { id, user } = await w.connectDemo()
+    for (const e of w.save(user, 'legs').exercises) e.exercise_template_id = 'hidden'
+    user.unlisted = [custom('hidden')]
+    expect(await syncLifter(w.deps, id, w.clock.now())).toBe('ok')
+    expect((await gameView(w.deps, id, w.clock.now())).fight!.score.goal!.have).toBeGreaterThan(5)
+    expect((await w.rows()).templates.find(t => t.id === 'hidden')).toMatchObject({ lifterId: id, muscleGroup: 'legs', kind: 'weighted' })
+  })
+  it('do not stop a sync when Hevy refuses to show one', async () => {
+    const w = await testWorld()
+    const { id, user } = await w.connectDemo()
+    for (const e of w.save(user, 'legs').exercises) e.exercise_template_id = 'secret'
+    w.fake.intercept = url => (url.pathname.endsWith('/secret') ? new Response('{"error":"Forbidden"}', { status: 403 }) : null)
+    expect(await syncLifter(w.deps, id, w.clock.now())).toBe('ok')
+    expect((await gameView(w.deps, id, w.clock.now())).fight!.score.goal!.have).toBe(0)
+  })
+  it('are tried again later when Hevy is down for one', async () => {
+    const w = await testWorld()
+    const { id, user } = await w.connectDemo()
+    for (const e of w.save(user, 'legs').exercises) e.exercise_template_id = 'hidden'
+    user.unlisted = [custom('hidden')]
+    w.fake.intercept = url => (url.pathname.endsWith('/hidden') ? down() : null)
+    expect(await syncLifter(w.deps, id, w.clock.now())).toBe('unavailable')
+    w.fake.intercept = null
+    expect(await syncLifter(w.deps, id, w.clock.now())).toBe('ok')
+    expect((await gameView(w.deps, id, w.clock.now())).fight!.score.goal!.have).toBeGreaterThan(5)
+  })
+  it('ask once, not at every sync, for an exercise Hevy does not know', async () => {
     const w = await testWorld()
     const { id, user } = await w.connectDemo()
     for (const e of w.save(user, 'legs').exercises) e.exercise_template_id = 'deleted'
     for (let i = 0; i < 3; i++) await syncLifter(w.deps, id, w.clock.now())
-    expect(w.fake.requests.filter(r => r.includes('exercise_templates'))).toHaveLength(1)
+    expect(w.fake.requests.filter(r => r.includes('exercise_templates'))).toEqual(['GET /v1/exercise_templates?page=1&pageSize=100', 'GET /v1/exercise_templates/deleted'])
   })
   it('keep each lifter’s own exercises apart', async () => {
     const w = await testWorld()

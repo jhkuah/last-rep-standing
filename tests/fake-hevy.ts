@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import type { HevyEvent } from '../server/lib/hevy'
 import type { HevyTemplate, HevyWorkout } from '../shared/game/read-hevy'
 
-interface FakeUser { id: string; username: string; workouts: HevyWorkout[]; templates: HevyTemplate[]; events: { at: string; event: HevyEvent }[]; revoked: boolean }
+interface FakeUser { id: string; username: string; workouts: HevyWorkout[]; templates: HevyTemplate[]; /** Hevy knows these but leaves them out of its list. */ unlisted: HevyTemplate[]; events: { at: string; event: HevyEvent }[]; revoked: boolean }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -35,7 +35,7 @@ export class FakeHevy {
   constructor(now: () => Date = () => new Date()) { this.now = now }
 
   addUser(username: string, over: Partial<FakeUser> = {}): FakeUser {
-    const user = { id: randomUUID(), username, workouts: [], templates: [], events: [], revoked: false, ...over }
+    const user = { id: randomUUID(), username, workouts: [], templates: [], unlisted: [], events: [], revoked: false, ...over }
     this.users.set(user.id, user)
     return user
   }
@@ -129,6 +129,8 @@ export class FakeHevy {
     if (url.pathname === '/v1/workouts') return list('workouts', user.workouts.toSorted((a, b) => b.start_time.localeCompare(a.start_time)), 10)
     if (url.pathname === '/v1/workouts/events') return list('events', user.events.filter(e => e.at >= (url.searchParams.get('since') ?? '')).toReversed().map(e => e.event), 10)
     if (url.pathname === '/v1/exercise_templates') return list('exercise_templates', user.templates, 100)
+    const template = [...user.templates, ...user.unlisted].find(t => decodeURIComponent(url.pathname) === `/v1/exercise_templates/${t.id}`)
+    if (template) return json(template)
     const workout = user.workouts.find(w => decodeURIComponent(url.pathname) === `/v1/workouts/${w.id}`)
     return workout ? json(workout) : json({ error: 'Not found' }, 404)
   }

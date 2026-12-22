@@ -15,6 +15,13 @@
       "when": 1797944769881,
       "tag": "0001_buddies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797951305295,
+      "tag": "0002_dares",
+      "breakpoints": true
     }
   ]
 }

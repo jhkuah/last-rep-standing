@@ -2,6 +2,7 @@ import type { Figure } from '../art/look'
 import { bossName } from './bosses'
 import type { BuddiesView } from './buddies'
 import { addDays, daysBetween, localDay } from './calendar'
+import type { DareView } from './dares'
 import { GYMS, ownerLine, type Place, placeAt, PRACTICE } from './gyms'
 import { lineFor, type Moment, shortName, showWeight, type Unit } from './lines'
 import type { FighterLook, LootPart } from './rewards'
@@ -32,6 +33,8 @@ export interface GameView {
   beaten: FightView | null
   /** The gym buddies of this week's boss. */
   buddies: BuddiesView | null
+  /** This week's, also when the next boss is on stage already. */
+  dare: DareView | null
   /** The last finished week, won or not. */
   lastFight: PastFight | null
   fighter: {

@@ -14,7 +14,7 @@ export function median(values: number[]) {
   return v.length ? (v.length % 2 ? v[half]! : (v[half - 1]! + v[half]!) / 2) : 0
 }
 /** Like the median, but always one of the values. */
-const lowerMedian = (values: number[]) => [...values].sort(byNumber)[(values.length - 1) >> 1]!
+export const lowerMedian = (values: number[]) => [...values].sort(byNumber)[(values.length - 1) >> 1]!
 
 interface Session { day: string; sets: GameSet[] }
 export interface ExerciseLog { templateId: string; title: string; group: MuscleGroup; kind: string; sessions: Session[] }

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { Colours } from '../../shared/art/look'
 import type { GearSlot } from '../../shared/art/parts'
+import type { Dare } from '../../shared/game/dares'
 import type { StoredWorkout } from '../../shared/game/read-hevy'
 import type { FighterLook } from '../../shared/game/rewards'
 import type { BossId, Crit, ExerciseKind, FightSetup, MuscleGroup } from '../../shared/game/types'
@@ -58,12 +59,17 @@ export const fights = pgTable('fights', {
   wonAt: time(),
   closedAt: time(),
   result: jsonb().$type<{ finisherTitle: string | null; finisher: Crit | null }>(),
+  /** Null until its own week begins, and for replayed weeks. */
+  dare: jsonb().$type<Dare>(),
+  dareSwapped: boolean().notNull().default(false),
+  /** Never cleared, like `wonAt`. */
+  dareDoneAt: time(),
 }, t => [primaryKey({ columns: [t.lifterId, t.weekStart] })])
 
 export const loot = pgTable('loot', {
   lifterId: lifter().notNull(),
   weekStart: date({ mode: 'string' }).notNull(),
-  /** The number of the gym buddy who left it, or 0 for the boss himself. */
+  /** The number of the gym buddy who left it, or 0 for the boss himself. Number 8 is the one who dares. */
   buddy: integer().notNull().default(0),
   bossId: text().$type<BossId>().notNull(),
   slot: text().$type<GearSlot>().notNull(),

@@ -106,6 +106,16 @@ export function rollColours(seed: number, bossId: BossId | null, chosen?: Pick<C
 export const OWNER_PRIZE: Record<number, [slot: GearSlot, part: string]> = {
   1: ['shoes', 'wellies'], 2: ['top', 'robe'], 3: ['arms', 'clipboard'], 4: ['extra', 'chains'], 5: ['bottoms', 'board'], 6: ['hat', 'crown'],
 }
+/** What the weekly dares of each gym give. */
+export const DARE_PRIZES: [slot: GearSlot, part: string][][] = [
+  [['hat', 'shades'], ['arms', 'finger']],
+  [['hat', 'torch'], ['arms', 'bucket']],
+  [['shoes', 'bunny'], ['hat', 'shower']],
+  [['arms', 'can'], ['bottoms', 'warmers']],
+  [['arms', 'kettle'], ['extra', 'apron']],
+  [['extra', 'ring'], ['shoes', 'flippers']],
+  [['extra', 'goldbelt'], ['arms', 'cup']],
+]
 /** Owners always look the same, so everyone knows them again when they are still there next week. */
 const OWNERS: Record<number, Omit<Figure, 'gear'>> = {
   1: {

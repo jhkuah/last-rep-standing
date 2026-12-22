@@ -3,7 +3,8 @@ export type ExerciseKind = 'weighted' | 'bodyweight' | 'assisted' | 'timed' | 'c
 
 /** One working set. `kg` is added weight, or help from the machine for assisted exercises. */
 export interface GameSet { kg: number | null; reps: number | null; seconds: number | null }
-export interface GameExercise { templateId: string; title: string; group: MuscleGroup; kind: ExerciseKind; sets: GameSet[] }
+/** `sets` are working sets. `warmups` counts the warm-up sets before the first of them, if there were any. */
+export interface GameExercise { templateId: string; title: string; group: MuscleGroup; kind: ExerciseKind; sets: GameSet[]; warmups?: number }
 export interface GameWorkout { id: string; title: string; startedAt: string; exercises: GameExercise[] }
 export interface TemplateInfo { id: string; group: MuscleGroup; kind: ExerciseKind }
 

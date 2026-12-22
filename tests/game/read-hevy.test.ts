@@ -31,6 +31,12 @@ describe('readTemplate', () => {
 })
 
 describe('readWorkout', () => {
+  it('counts the warm-up sets that came before the work, for the dares', () => {
+    const warm = set({ type: 'warmup' })
+    const [squat, late, none, cardio] = readWorkout(hevy(['Squat', [warm, warm, set(), warm]], ['Squat', [set(), warm]], ['Squat', [set()]], ['Run', [{ ...run(600), type: 'warmup' }, run(600)]]), templates).exercises
+    expect(squat!.warmups).toBe(2)
+    for (const e of [late!, none!, cardio!]) expect(e).not.toHaveProperty('warmups')
+  })
   it('drops warm-ups and keeps normal, failure and drop sets', () => {
     const w = readWorkout(hevy(['Squat', [set({ type: 'warmup', reps: 20 }), set({ reps: 8 }), set({ type: 'failure', reps: 7 }), set({ type: 'dropset', reps: 6 })]]), templates)
     expect(w.exercises[0]!.sets.map(s => s.reps)).toEqual([8, 7, 6])

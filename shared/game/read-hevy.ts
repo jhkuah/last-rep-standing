@@ -37,13 +37,15 @@ export const readTemplate = (t: HevyTemplate): TemplateInfo => ({
   kind: t.primary_muscle_group === 'cardio' ? 'cardio' : KINDS[t.type] ?? 'other',
 })
 
-/** Keeps working sets only. Cardio becomes one set per 10 minutes, at most 3 per workout. */
+/** Keeps working sets, and how many warm-up sets came before them. Cardio becomes one set per 10 minutes, at most 3 per workout. */
 export function readWorkout(w: StoredWorkout, templates: Map<string, TemplateInfo>): GameWorkout {
   let seconds = 0
   let cardioSets = 0
   const exercises = w.exercises.map((e) => {
     const { group, kind } = templates.get(e.exercise_template_id) ?? { group: 'other' as const, kind: 'other' as const }
-    const working = e.sets.filter(s => s.type !== 'warmup' && (s.reps || s.duration_seconds || s.distance_meters))
+    const isWork = (s: typeof e.sets[number]) => s.type !== 'warmup' && (s.reps || s.duration_seconds || s.distance_meters)
+    const working = e.sets.filter(isWork)
+    const warmups = kind === 'cardio' ? 0 : e.sets.slice(0, Math.max(0, e.sets.findIndex(isWork))).filter(s => s.type === 'warmup').length
     let sets: GameSet[]
     if (kind === 'cardio') {
       seconds += working.reduce((sum, s) => sum + (s.duration_seconds ?? 0), 0)
@@ -54,7 +56,7 @@ export function readWorkout(w: StoredWorkout, templates: Map<string, TemplateInf
     else {
       sets = working.map(s => ({ kg: s.weight_kg, reps: s.reps, seconds: s.duration_seconds }))
     }
-    return { templateId: e.exercise_template_id, title: e.title, group, kind, sets }
+    return { templateId: e.exercise_template_id, title: e.title, group, kind, sets, ...(warmups ? { warmups } : {}) }
   })
   return { id: w.id, title: w.title, startedAt: w.start_time, exercises }
 }

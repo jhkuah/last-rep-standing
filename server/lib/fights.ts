@@ -2,6 +2,7 @@ import { and, eq, isNull, or } from 'drizzle-orm'
 import { type BossContext, canSwap, createFight, hashSeed } from '../../shared/game/bosses'
 import { buddiesFor, buddyAt, buddySeedFor } from '../../shared/game/buddies'
 import { addDays, localDay, weekEndsAt, weekStartOf } from '../../shared/game/calendar'
+import { createDare, DARE, type Dare, type DareContext, dareDone, dareGroup, dareView, pickDareLoot, swapDare } from '../../shared/game/dares'
 import { placeAt, PRACTICE } from '../../shared/game/gyms'
 import { readWorkout } from '../../shared/game/read-hevy'
 import { dress, fighterFigure, type FighterLook, type LootPart, pickBuddyLoot, pickLoot, startingLook, titleFor } from '../../shared/game/rewards'
@@ -80,8 +81,9 @@ const placeOf = (game: Game, fight: Fight) => (fight.replayed ? PRACTICE : place
 
 const giveLoot = (tx: Queries, game: Game, fight: Fight) => keep(tx, game, pickLoot(fight.setup, game.loot.map(toLoot), placeOf(game, fight).owner))
 
+const buddySeed = (game: Game, weekStart: string) => buddySeedFor(game.lifter.id, weekStart)
 const buddiesOf = (game: Game, fight: Fight, score: WeekScore, bossWon: boolean) =>
-  buddiesFor(fight.setup, score, { recovery: fight.recovery, bossWon, seed: buddySeedFor(game.lifter.id, fight.weekStart), gym: placeOf(game, fight).gym })
+  buddiesFor(fight.setup, score, { recovery: fight.recovery, bossWon, seed: buddySeed(game, fight.weekStart), gym: placeOf(game, fight).gym })
 
 /** One part for each buddy who fell, once. */
 async function giveBuddyLoot(tx: Queries, game: Game, fight: Fight, score: WeekScore) {
@@ -101,6 +103,26 @@ const endOf = ({ setup }: Fight) => weekEndsAt(setup.weekStart, setup.timeZone).
 const countedFor = (game: Game, fight: Fight): GameWorkout[] =>
   fight.replayed ? game.workouts : game.workouts.filter(w => !(game.saved.get(w.id)! > endOf(fight) + LATE))
 
+const dareContext = (game: Game, { setup, weekStart }: Fight, excluded = game.lifter.excluded): DareContext => ({
+  workouts: game.workouts, setup, excluded, seedKey: game.lifter.id, previous: inWeek(game, addDays(weekStart, -7))?.dare?.kind ?? null,
+})
+/** One gym buddy dares the lifter to something each week, from the day it begins. */
+async function bringDare(tx: Queries, game: Game, now: Date) {
+  const fight = inWeek(game, currentWeek(game.lifter, now))
+  if (!fight || fight.replayed || fight.dare) return
+  const dare = createDare(dareContext(game, fight), placeOf(game, fight).gym, game.loot.map(toLoot))
+  await tx.update(fights).set({ dare }).where(isThisFight(fight))
+  fight.dare = dare
+}
+/** Whether the dare of an open fight is done now. A day without workouts only counts once Hevy has told us about it. */
+async function settleDare(tx: Queries, game: Game, fight: Fight, counted: GameWorkout[], now: Date): Promise<Partial<Fight>> {
+  const { dare, setup } = fight
+  const until = new Date(Math.min(now.getTime(), game.lifter.syncedAt!.getTime()))
+  if (!dare || fight.dareDoneAt || !dareDone(dare, counted, { setup, until })) return {}
+  await keep(tx, game, pickDareLoot(setup, dare, buddySeed(game, fight.weekStart)))
+  return { dareDoneAt: now }
+}
+
 /** Works out one open fight again. Returns whether this is the moment it was won. */
 async function settle(tx: Queries, game: Game, fight: Fight, now: Date): Promise<boolean> {
   const { setup } = fight
@@ -109,7 +131,7 @@ async function settle(tx: Queries, game: Game, fight: Fight, now: Date): Promise
   const score = scoreWeek(setup, counted, { recovery: fight.recovery, now })
   if (!fight.replayed) await giveBuddyLoot(tx, game, fight, score)
   const justWon = score.won && !fight.wonAt
-  const change: Partial<Fight> = {}
+  const change = await settleDare(tx, game, fight, counted, now)
   if (justWon) change.wonAt = fight.replayed ? new Date(over) : now
   if (score.won) {
     const { finisherTitle, finisher } = toPastFight(setup, score, { won: true, replayed: fight.replayed, wins: 0 })
@@ -153,6 +175,7 @@ async function bringUpToDate(tx: Queries, game: Game, now: Date) {
     await addFight(tx, game, { weekStart: week, timeZone: lifter.timeZone }, now)
   }
 
+  await bringDare(tx, game, now)
   const open = game.fights.filter(f => !f.closedAt)
   const replayedWins: Fight[] = []
   for (const fight of open.filter(f => f.replayed)) if (await settle(tx, game, fight, now)) replayedWins.push(fight)
@@ -196,6 +219,30 @@ export const swapBoss = (deps: Deps, lifterId: string, now: Date): Promise<boole
   return { swapped: true, setup: createFight(contextFor(game, setup, now, [setup.bossId])) }
 })
 
+/** Runs `change` on this week's dare if it is not done yet. */
+async function changeDare({ db }: Deps, lifterId: string, now: Date, change: (game: Game, fight: Fight, dare: Dare) => Partial<Fight> | null): Promise<boolean> {
+  const done = await withLifter(db, lifterId, async (tx, lifter) => {
+    if (!lifter.syncedAt) return false
+    const game = await load(tx, lifter)
+    await bringUpToDate(tx, game, now)
+    const fight = inWeek(game, currentWeek(lifter, now))
+    const changed = fight?.dare && !fight.dareDoneAt ? change(game, fight, fight.dare) : null
+    if (!changed) return false
+    await tx.update(fights).set(changed).where(isThisFight(fight!))
+    Object.assign(fight!, changed)
+    // it may be done already
+    await settle(tx, game, fight!, now)
+    return true
+  })
+  return done ?? false
+}
+
+/** Another dare for the week, once. */
+export const swapWeeklyDare = (deps: Deps, lifterId: string, now: Date): Promise<boolean> => changeDare(deps, lifterId, now, (game, fight, old) => {
+  const dare = fight.dareSwapped ? null : swapDare(old, dareContext(game, fight))
+  return dare && { dare, dareSwapped: true }
+})
+
 /** The Monday Recovery week can be used again, or null when it is free this week. */
 function recoveryFrom(all: Fight[], weekStart: string): string | null {
   const used = all.findLast(f => f.recovery && f.weekStart < weekStart)
@@ -207,7 +254,7 @@ function recoveryFrom(all: Fight[], weekStart: string): string | null {
 export const setRecovery = (deps: Deps, lifterId: string, on: boolean, now: Date): Promise<boolean> =>
   changeFight(deps, lifterId, now, async (_, game, fight) => (on && recoveryFrom(game.fights, fight.weekStart) ? null : { recovery: on }))
 
-/** Leaves muscles out of the game. A boss with that weak spot is replaced at once, without using the swap. */
+/** Leaves muscles out of the game. A boss with that weak spot is replaced at once, and so is a dare about it, without using the swap. */
 export async function setExcluded(deps: Deps, lifterId: string, groups: MuscleGroup[], now: Date): Promise<void> {
   await deps.db.update(lifters).set({ excluded: groups }).where(eq(lifters.id, lifterId))
   await changeFight(deps, lifterId, now, async (_, game, fight) => {
@@ -218,6 +265,11 @@ export async function setExcluded(deps: Deps, lifterId: string, groups: MuscleGr
     // the boss that was swapped away this week stays away
     const skip = fight.swapped ? [createFight(contextFor(game, setup, now, [], [])).bossId] : []
     return { setup: createFight(contextFor(game, setup, now, skip)) }
+  })
+  await changeDare(deps, lifterId, now, (game, fight, old) => {
+    const group = dareGroup(old, id => game.known.get(id)?.group)
+    const dare = group && groups.includes(group) ? swapDare(old, dareContext(game, fight)) : null
+    return dare && { dare }
   })
 }
 
@@ -260,7 +312,7 @@ export async function gameView(deps: Deps, lifterId: string, now: Date): Promise
   const thisWeek = currentWeek(game.lifter, now)
   const status = game.lifter.reconnectSince ? 'reconnect' : game.lifter.syncedAt ? 'ready' : 'loading'
   const stage = onStage(game, now)
-  if (status === 'ready' && (!stage || stage.wonAt)) {
+  if (status === 'ready' && (!stage || stage.wonAt || !inWeek(game, thisWeek)?.dare)) {
     // a new week began since the last sync, or he fell when no one came early yet
     await updateFights(deps, lifterId, now)
     game = await read()
@@ -281,15 +333,20 @@ export async function gameView(deps: Deps, lifterId: string, now: Date): Promise
   /** The gym buddy who left a part. */
   const from = ({ weekStart, buddy }: { weekStart: string; buddy: number }) => {
     const week = inWeek(game, weekStart)
-    return buddy ? buddyAt(buddySeedFor(lifter.id, weekStart), buddy, week ? placeOf(game, week).gym : 0).name : null
+    const gym = buddy === DARE ? week?.dare?.gym : week && placeOf(game, week).gym
+    return buddy ? buddyAt(buddySeed(game, weekStart), buddy, gym).name : null
   }
   const fight = current ? show(current) : null
   const beaten = thisWeeks && thisWeeks !== current ? show(thisWeeks) : null
   const week = beaten ?? fight
+  const dare = thisWeeks?.dare && dareView(thisWeeks.dare, {
+    seed: buddySeed(game, thisWeek), unit: lifter.unit, done: thisWeeks.dareDoneAt !== null,
+    canSwap: !thisWeeks.dareSwapped && swapDare(thisWeeks.dare, dareContext(game, thisWeeks)) !== null,
+  })
   return {
     status, username: lifter.username, unit: lifter.unit, excluded: lifter.excluded,
     updatedAt: lifter.syncedAt?.toISOString() ?? null, stale: lifter.syncFailedAt !== null,
-    fight, beaten, buddies: thisWeeks && week ? buddiesOf(game, thisWeeks, week.score, week.won) : null,
+    fight, beaten, buddies: thisWeeks && week ? buddiesOf(game, thisWeeks, week.score, week.won) : null, dare: dare ?? null,
     replay: newestFirst.filter(f => f.replayed).map(past),
     trophies: newestFirst.filter(f => f.wonAt).map(past),
     lastFight: finished ? past(finished) : null,

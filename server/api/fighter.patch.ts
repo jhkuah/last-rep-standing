@@ -1,3 +1,4 @@
+import { DARE } from '../../shared/game/dares'
 import { validLook } from '../../shared/game/rewards'
 import { setLook, wearLoot } from '../lib/fights'
 import { badRequest, jsonBody, respondWithGame } from '../lib/respond'
@@ -14,7 +15,7 @@ export default defineEventHandler(async (event) => {
   }
   else {
     const isWeek = typeof weekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(weekStart) && Number.isFinite(Date.parse(weekStart))
-    const isBuddy = typeof buddy === 'number' && Number.isInteger(buddy) && buddy >= 0 && buddy <= 7
+    const isBuddy = typeof buddy === 'number' && Number.isInteger(buddy) && buddy >= 0 && buddy <= DARE
     if (!isWeek || !isBuddy || typeof worn !== 'boolean') throw badRequest('Unknown part')
     await wearLoot(deps, id, weekStart, worn, buddy)
   }

@@ -80,4 +80,4 @@ It runs on Railway as one web service and one Postgres. Railway no longer reads 
 
 The other settings are in the table above. Keep one copy of the service running and never let it sleep, because it checks for due syncs every minute. In the Hevy OAuth app, the callback address is `https://<site>/oauth/callback` and the webhook is `https://<site>/api/hevy/webhook`.
 
-To put a new version online, run `railway up` from a clean checkout.
+Railway follows the `main` branch on GitHub: every push to `main` goes live. Work on another branch and run all tests before merging.

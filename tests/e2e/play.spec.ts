@@ -68,6 +68,19 @@ test('a new workout hits the boss without a reload', async ({ page, app }) => {
   expect(await page.evaluate(() => (window as never as { hits?: number }).hits)).toBe(1)
 })
 
+test('a fight left open notices a workout deleted in Hevy', async ({ page, app }) => {
+  const user = await play(page, app, 'deleter')
+  await app.save(user, 'push')
+  await expect.poll(async () => JSON.stringify(await game(page))).toContain('Push day')
+  await page.clock.install()
+  await openFight(page)
+  await expect(page.getByText('Push day')).toBeVisible()
+  // Hevy sends no message about this, so only asking Hevy again can show it
+  await answer(page, view => view.fight!.score.days.forEach((d) => { d.workouts = [] }))
+  await page.clock.fastForward(30_000)
+  await expect(page.getByText('Push day')).toHaveCount(0)
+})
+
 test('the boss can be swapped once', async ({ page, app }) => {
   await play(page, app, 'swapper')
   await openFight(page)

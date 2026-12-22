@@ -324,7 +324,8 @@ after a win, so the next boss arrives. Parts are forgotten when the page closes.
 - **New workout:** Hevy calls our webhook. We check the signature, reply 200 at once,
   then fetch the workout and recalculate.
 - **Edits and deletions:** the webhook only covers new workouts, so we also read
-  `/v1/workouts/events` when the lifter opens the game and once a day.
+  `/v1/workouts/events` when the lifter opens the game, every 2 minutes while it stays
+  in view, and once a day.
 - **Damage is always recalculated from workouts, never added up.** Repeated
   webhooks, edits and deletions therefore cannot corrupt a fight.
 - **Late logging:** a finished week can still turn into a win for 48 hours. A win is

@@ -94,7 +94,7 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 
 ## Quality check on 22 December
 
-- a page left open reads the stored game every 20 seconds while it is in view — someone with the game on a laptop and Hevy on a phone saw nothing happen — one small request to our own server each time, none to Hevy.
+- a page left open reads the stored game every 20 seconds while it is in view — someone with the game on a laptop and Hevy on a phone saw nothing happen — one small request to our own server each time, none to Hevy. (Changed on 23 December, see the end.)
 - the invite code ignores capitals — a judge who types it differently was refused without a reason — a code is slightly easier to guess, which only costs account slots.
 - settings show a choice at once and take it back if it was not saved, as the fighter's look already did — ticking two muscles quickly on a slow connection lost the first one — none.
 
@@ -131,3 +131,7 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - the invite code is part of a web address when connecting, so it can appear in browser history and the host's request log.
 - look changes made in the same instant, faster than the screen redraws, keep only the last one. Nobody can tap that fast.
 - next to a long part name on a phone, the "Wear it" button moves to its own line.
+
+## First days live
+
+- a page left in view also asks Hevy for edits and deletions, at most every 2 minutes — Hevy reports only new workouts, so a deleted one kept counting until the lifter came back to the page — about one request to Hevy per open page every 2 minutes; some 360 pages in view at once would use up the 900 requests we allow ourselves in 5 minutes, and reads would then wait their turn.

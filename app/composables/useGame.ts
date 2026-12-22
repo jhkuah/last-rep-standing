@@ -3,7 +3,7 @@ import type { MuscleGroup } from '#shared/game/types'
 import type { GameView } from '#shared/game/view'
 
 const RETRY_MS = 3000
-/** For a page left open. Hevy tells the server about new workouts, so this reads only what is stored here. */
+/** For a page left open. Hevy reports only new workouts, so the server also asks it for edits and deletions, at most every 2 minutes. */
 const CHECK_MS = 20_000
 const status = (error: unknown) => (error as { statusCode?: number }).statusCode
 
@@ -100,13 +100,7 @@ export function useFreshGame() {
     catch { /* the page keeps showing what it has, and says how old it is */ }
     plan()
   }
-  async function check() {
-    if (document.visibilityState === 'visible') {
-      try { await ask('/api/game', 'GET') }
-      catch { /* the next one may work */ }
-    }
-    plan()
-  }
+  const check = () => { if (document.visibilityState === 'visible') void look(); else plan() }
   function plan() {
     clearTimeout(timer)
     if (open) timer = game.value?.status === 'loading' ? setTimeout(look, RETRY_MS) : setTimeout(check, CHECK_MS)

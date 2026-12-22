@@ -97,6 +97,11 @@ describe('critical hits', () => {
     expect(crits([bench(1, 80, 8)], [bench(1, 80, 9)], '2026-11-23T18:00')).toBe(1)
     expect(crits([bench(1, 80, 8)], [bench(1, 80, 9)], '2026-11-22T18:00')).toBe(0)
   })
+  it('look back 28 days from the workout itself, also late in the week', () => {
+    const later = (old: string) => score(open, [workout(old, [bench(1)]), workout('2026-12-25T18:00', [bench(1, 80, 9)])]).days[4]!.workouts[0]!.crits.length
+    expect(later('2026-11-27T18:00')).toBe(1)
+    expect(later('2026-11-26T18:00')).toBe(0)
+  })
   it('compare estimated strength for weighted sets, up to 12 reps', () => {
     expect(estimatedMax(90, 10)).toBe(120)
     expect(crits([bench(1, 80, 8)], [bench(1, 90, 5)])).toBe(1)
@@ -152,6 +157,10 @@ describe('odd logs', () => {
   it('gives an empty workout no damage and no training day', () => {
     const s = score({ ...open, goal: { type: 'workouts', need: 1 } }, [...history, workout('2026-12-22T18:00', []), workout('2026-12-23T18:00', [ex('Run', 'other', 0, { kind: 'cardio' })])])
     expect(s).toMatchObject({ fullDamage: 0, goal: { have: 0, broken: false } })
+  })
+  it('gives the rest bonus once, however many workouts follow the rest day', () => {
+    const s = score(open, [...history, workout('2026-12-22T09:00', [bench(1)]), workout('2026-12-22T19:00', [row(1)])])
+    expect(s.days[1]!.workouts.map(w => w.damage)).toEqual([40, 20])
   })
   it('puts a late Sunday workout in the week of its local start', () => {
     const late = workout('2026-12-27T23:30', [bench(1)])

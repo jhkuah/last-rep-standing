@@ -83,6 +83,15 @@ The plan left these open, or was wrong. Each line gives the decision, the reason
 - exercises missing from Hevy's list are asked for one by one — a real account had a custom chest exercise that Hevy leaves out of its list but still returns by name — a few more requests the first time.
 - a boss may fall in a single workout for someone who trains twice a week or less (9 to 31% of simulated weeks when aiming, never for those who train more) — more health would stop that but cut the wins of irregular lifters from 54% to 28% — some short weeks with nothing left to beat.
 
+## Gym buddies
+
+- the box shows the buddy who just fell and the next one together, until another workout is logged — someone who opens the game the next morning still sees the win — a slightly longer page.
+- buddies never hand out the part a boss is known for, dumbbells and barbell included — those stay a boss's prize — fewer different things in buddies' hands.
+- workouts from earlier in the week you connect count for buddies too, as they do for the boss — someone who connects on a Friday can start with several parts — none.
+- a week the boss got away still shows its buddies on the picture ("But I beat 2 of his gym buddies") — a loss with something to show — none.
+- on wide screens the boss stays in view beside the longer panel — he had slipped below the fold — none.
+- the upgrade adds a column to the parts table and widens its key; the generated steps were in an order that fails and were corrected by hand — a test runs the upgrade on a database with an old part in it — generating it again would bring the wrong order back.
+
 ## Small things left for later
 
 - a custom exercise whose muscle is changed in Hevy keeps its old muscle here until another unknown exercise makes us read the list again.

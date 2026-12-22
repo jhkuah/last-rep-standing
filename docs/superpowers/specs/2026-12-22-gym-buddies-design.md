@@ -1,6 +1,6 @@
 # Gym buddies: short design
 
-Adds to [the main design](../../../boss-fight-design.md). Status: waiting for approval.
+Adds to [the main design](../../../boss-fight-design.md). Status: approved and built 22 December 2026.
 
 ## Why
 
@@ -57,13 +57,14 @@ only when the boss falls, which is at most once a week. After that, workouts hit
 
 - The weekly boss, his health, armour, weak spot and the win rates.
 - Titles count bosses only, so training more days does not climb faster.
-- Parts a boss is known for (cape, nightcap, tiny shorts and so on) still come only from that boss.
+- Parts a boss is known for (cape, nightcap, tiny shorts, dumbbells and so on) still come only from that boss.
 - Loot never changes damage. Nothing is ever lost. No streaks, no points, and no running total of buddies.
 
 ## Where it appears
 
 - **Fight page:** the buddy's own box, and a line in the day list when one falls.
-- **Trophies:** each week shows its boss and the parts from his buddies.
+- **Trophies:** each week shows its boss and the parts from his buddies. Parts from weeks without a win have their
+  own list below, or they could not be worn (added while building).
 - **Shared picture:** "and 2 of his gym buddies" under the boss's name.
 - **Demo:** the same, so visitors and judges meet a buddy with their first choice.
 - **Replayed weeks:** no buddies. They stay a short look back.

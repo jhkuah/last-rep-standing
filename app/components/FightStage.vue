@@ -13,7 +13,8 @@ const pose = computed<Pose>(() => (struck.value ? 'hit' : view.won ? 'defeated' 
 </script>
 
 <template>
-  <section class="arena text-ink" aria-labelledby="boss-name">
+  <!-- stays in view next to the longer panel -->
+  <section class="arena text-ink lg:sticky lg:top-0 lg:h-[min(100vh,44rem)] lg:self-start" aria-labelledby="boss-name">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h1 id="boss-name" class="text-4xl sm:text-5xl lg:text-6xl">{{ name }}</h1>
       <p v-if="view.won" class="font-pixel text-2xl font-bold">Defeated</p>

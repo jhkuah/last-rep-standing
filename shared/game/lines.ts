@@ -22,18 +22,18 @@ export const LINES: Record<BossId, Record<Moment, string[]>> = {
     ],
     armourBroken: [
       'My headband! It was load-bearing.',
-      '{workouts:workout|workouts} in, and my aura is already gone.',
-      'I had an aura. {workouts:workout|workouts} ago it was enormous.',
+      '{workouts:workout|workouts} before this week, and my aura is already gone.',
+      'I had an aura. You had {workouts:workout|workouts}. Now look at us.',
     ],
     defeated: [
       'Fine. You can work in.',
-      'Beaten after {workouts:workout|workouts}. I\'ll put my plates back. Once.',
+      'Just {workouts:workout|workouts} before this week. I\'ll put my plates back. Once.',
       'I skipped my warm-up. That\'s my story.',
     ],
     escaped: [
       'I\'ll be by the mirror. I\'m always by the mirror.',
-      '{workouts:workout|workouts} so far. See you at the squat rack. I\'ll be curling.',
-      '{workouts:workout|workouts}, noted. Now I must go and drop something loudly.',
+      '{workouts:workout|workouts} before this week. See you at the squat rack. I\'ll be curling.',
+      '{workouts:workout|workouts} before this week, noted. Now I must go and drop something loudly.',
     ],
   },
   winkle: {

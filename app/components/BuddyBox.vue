@@ -10,7 +10,7 @@ const next = computed(() => buddies.now && { ...buddies.now, figure: buildBuddy(
 </script>
 
 <template>
-  <section v-if="fallen || next" class="grid gap-4 border-y border-line py-5" aria-labelledby="gym-buddy">
+  <section v-if="fallen || next" class="grid gap-4 border-t border-line pt-5" aria-labelledby="gym-buddy">
     <h2 id="gym-buddy" class="text-3xl">Gym buddy</h2>
     <p v-if="!buddies.beaten.length">Your workouts hit him too. Beat him and you keep a piece of his outfit.</p>
     <div aria-live="polite" :class="{ contents: !fallen }">

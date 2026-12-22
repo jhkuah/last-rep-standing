@@ -96,6 +96,16 @@ test('nothing moves for people who ask for less motion', async ({ page }) => {
   expect(await picture()).toBe(before)
 })
 
+test('the boss stays in view on a wide screen, however long the week gets', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/demo', { waitUntil: 'networkidle' })
+  const boss = page.getByRole('img', { name: /^The Leg Day Dodger/ })
+  await expect(boss).toBeInViewport({ ratio: 1 })
+  for (let i = 0; i < 3; i++) await push(page).click()
+  await page.getByRole('listitem').filter({ hasText: /^Mon/ }).scrollIntoViewIfNeeded()
+  await expect(boss).toBeInViewport({ ratio: 1 })
+})
+
 test('the page fits narrow and wide screens', async ({ page }) => {
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })

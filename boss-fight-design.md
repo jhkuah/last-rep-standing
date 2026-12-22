@@ -3,7 +3,8 @@
 Working title: **Last Rep Standing** (name availability not checked)
 Date: 22 December 2026
 Status: core game approved 22 December 2026. **Fighter, loot and titles** were added
-afterwards and kept in scope by the user on 22 December 2026 (engineering review, D1).
+afterwards and kept in scope by the user on 22 December 2026 (engineering review, D1). **Gym buddies** were added and approved the same day, see
+[their short design](docs/superpowers/specs/2026-12-22-gym-buddies-design.md).
 
 ## What it is and why
 
@@ -71,6 +72,20 @@ includes it normally wins. Extra sets elsewhere do not help.
 plus 200 for legs being the weak spot, plus about 240 in critical hits: 1,880.
 Health is 1,410. The armour goal is 13 leg sets, so three sets move from another
 muscle to legs.
+
+### Gym buddies
+
+One of the boss's gym buddies is there all week, so every workout has someone to beat.
+
+- He is a random gym guy with a made-up name. Every workout hits him and the boss with
+  the same sets. He has no armour and no weak spot, and takes the full damage.
+- **Health** = 75% of one usual workout: (daily set limit - 2) × 20 × 0.75. Half in a
+  recovery week. 180 for someone with no workouts yet.
+- What is left of him stays for the next workout. At most one falls per day.
+- He leaves one piece of his outfit, never the part a boss is known for. Titles do not
+  count him.
+- Buddies keep coming after the boss falls. One still standing on Sunday goes home, and
+  nothing is lost. Replayed weeks have none.
 
 ### Losing, resting, injuries
 
@@ -271,11 +286,12 @@ To win: 8 leg sets and 9 other sets. One workout can do it.
 
 **Result.** Win or escape, the finishing workout, the part you won with a "Wear it"
 button, and a picture the lifter can download and post. It shows the boss, result and
-week. A win picture also shows the fighter and title. Weights appear only if the
+week, and how many gym buddies fell. A win picture also shows the fighter and title. Weights appear only if the
 lifter turns them on. Nothing is posted automatically.
 
-**Trophy shelf.** Bosses beaten, with dates. Each shows its part, to wear or take off,
-plus your title and how many wins the next one needs.
+**Trophy shelf.** Bosses beaten, with dates. Each shows its part and those of that week's
+gym buddies, to wear or take off, plus your title and how many wins the next one needs.
+Parts from weeks without a win have their own list below.
 
 **Demo.** A made-up lifter's fight, playable without a Hevy account. Winning gives a
 part to wear, which is forgotten when the page closes.
@@ -342,7 +358,7 @@ Possible later:
 - The simulation becomes a test: junk volume must never win more than 10 percentage
   points above a usual week.
 - The same seed must always give the same boss, and signature parts must always appear.
-- A win gives exactly one part, however often data is synced. Wearing parts never changes
+- A win gives exactly one part and so does each gym buddy, however often data is synced. Wearing parts never changes
   a score.
 - Webhooks are tested for bad signatures, repeats and arriving out of order.
 - You and up to 5 testers play on real Hevy accounts before submission.

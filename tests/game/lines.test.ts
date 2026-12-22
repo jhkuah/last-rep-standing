@@ -15,6 +15,13 @@ const mapFacts = (id: BossId, change: (v: string | number | null, key: string) =
   Object.fromEntries(Object.entries(FACTS[id]).map(([k, v]) => [k, change(v, k)]))
 const allLines = (s: FightSetup, unit: 'kg' | 'lb' = 'kg') => MOMENTS.flatMap(m => Array.from({ length: 50 }, (_, salt) => lineFor(s, m, salt, unit)))
 
+it('never tells someone who just logged their first workout that they have none', () => {
+  for (const moment of MOMENTS.filter(m => m !== 'ready')) for (let salt = 0; salt < 50; salt++) {
+    const line = lineFor(setup('gymtimidator', { workouts: 0 }), moment, salt, 'kg')
+    if (line.includes('0 workouts')) expect(line).toMatch(/before this week|You had/)
+  }
+})
+
 describe.each(IDS)('%s', (id) => {
   it('has at least 12 lines, 2 for each moment', () => {
     expect(MOMENTS.reduce((n, m) => n + LINES[id][m].length, 0)).toBeGreaterThanOrEqual(12)

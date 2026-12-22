@@ -4,6 +4,8 @@ A weekly boss fight powered by your own [Hevy](https://hevy.com) workouts, made 
 
 Every Monday a gym guy turns up, picked from how you train. No legs for a while? Meet the Leg Day Dodger. Every set you log in Hevy hits him, his weak spot counts double, and his armour halves your damage until you train what he is counting on you to avoid. Beat him before Sunday ends and you keep a piece of his outfit.
 
+One of his gym buddies is always there too. A buddy takes about one normal workout, so nearly every session beats someone.
+
 This is an independent project that uses the Hevy API. It is not made, run or endorsed by Hevy.
 
 ## Try it

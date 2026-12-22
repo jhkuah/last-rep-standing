@@ -45,6 +45,9 @@
 | Goal and health could shift if old workouts are edited | Both are fixed when the fight is created. Damage is always recalculated. |
 | Lifter travels mid-week | Each fight keeps the time zone it started with |
 | Hevy does not document its error for revoked access | Any 400/401 when refreshing, `invalid_grant` included, shows "Connect again". Reconnecting within 7 days restores everything; after that the lifter is deleted. `invalid_client` deletes nothing, because it means our secret is wrong. (Review D5) |
+| Hevy's documented exercise types differ from its catalogue | Checked 22 December 2026: built-in exercises use `bodyweight_weighted`, `bodyweight_assisted` and `short_distance_weight`. The documented names `bodyweight_reps` and `bodyweight_assisted_reps` are accepted too. |
+| Order of `/v1/workouts` is not documented | Reading stops early only on a page that itself runs from new to old, so either order works |
+| New workouts may not appear in `/v1/workouts/events` | Not checked yet (Task 9, step 0). Until then every sync also reads workouts that started in the last 3 days. |
 
 ## File map
 

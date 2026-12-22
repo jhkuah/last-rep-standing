@@ -11,13 +11,21 @@ export interface HevyWorkout {
 }
 export interface HevyTemplate { id: string; title: string; type: string; primary_muscle_group: string; secondary_muscle_groups: string[]; is_custom: boolean }
 
+/** The parts of a workout the game needs, and all we store. Notes, descriptions and routines are left out. */
+export interface StoredWorkout {
+  id: string; title: string; start_time: string; updated_at: string
+  exercises: { title: string; exercise_template_id: string; sets: Pick<HevySet, 'type' | 'weight_kg' | 'reps' | 'distance_meters' | 'duration_seconds'>[] }[]
+}
+
 const GROUPS: Record<string, MuscleGroup> = {
   quadriceps: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', abductors: 'legs', adductors: 'legs',
   lats: 'back', upper_back: 'back', lower_back: 'back', traps: 'back',
   biceps: 'arms', triceps: 'arms', forearms: 'arms', abdominals: 'core', chest: 'chest', shoulders: 'shoulders',
 }
 const KINDS: Record<string, ExerciseKind> = {
-  weight_reps: 'weighted', reps_only: 'bodyweight', bodyweight_reps: 'bodyweight', bodyweight_assisted_reps: 'assisted',
+  weight_reps: 'weighted', reps_only: 'bodyweight',
+  // Hevy's documentation says *_reps; its built-in exercises say the shorter names
+  bodyweight_reps: 'bodyweight', bodyweight_weighted: 'bodyweight', bodyweight_assisted_reps: 'assisted', bodyweight_assisted: 'assisted',
   duration: 'timed', weight_duration: 'timed', distance_duration: 'cardio',
 }
 const CARDIO_SECONDS = 600
@@ -30,7 +38,7 @@ export const readTemplate = (t: HevyTemplate): TemplateInfo => ({
 })
 
 /** Keeps working sets only. Cardio becomes one set per 10 minutes, at most 3 per workout. */
-export function readWorkout(w: HevyWorkout, templates: Map<string, TemplateInfo>): GameWorkout {
+export function readWorkout(w: StoredWorkout, templates: Map<string, TemplateInfo>): GameWorkout {
   let seconds = 0
   let cardioSets = 0
   const exercises = w.exercises.map((e) => {

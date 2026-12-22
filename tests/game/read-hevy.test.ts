@@ -23,6 +23,8 @@ describe('readTemplate', () => {
 
   it.each([
     ['weight_reps', 'chest', 'weighted'], ['reps_only', 'chest', 'bodyweight'], ['bodyweight_reps', 'lats', 'bodyweight'],
+    // names the built-in exercises really use, which differ from Hevy's documentation
+    ['bodyweight_weighted', 'lats', 'bodyweight'], ['bodyweight_assisted', 'lats', 'assisted'], ['short_distance_weight', 'full_body', 'other'], ['steps_duration', 'cardio', 'cardio'],
     ['bodyweight_assisted_reps', 'lats', 'assisted'], ['duration', 'abdominals', 'timed'], ['weight_duration', 'abdominals', 'timed'],
     ['distance_duration', 'other', 'cardio'], ['duration', 'cardio', 'cardio'], ['short_distance_weight', 'forearms', 'other'],
   ])('reads type %s for %s as %s', (type, muscle, kind) => expect(readTemplate(template('x', type, muscle)).kind).toBe(kind))

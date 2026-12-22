@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const back = (problem: string) => sendRedirect(event, `/connect?problem=${problem}`)
 
   if (text('agree') !== 'yes') return back('agree')
-  if (inviteCode && !await lifterId(event) && !sameText(text('invite'), inviteCode)) return back('invite')
+  if (inviteCode && !await lifterId(event) && !sameText(text('invite').toLowerCase(), inviteCode.toLowerCase())) return back('invite')
   const timeZone = text('timeZone')
   if (!timeZone || !isTimeZone(timeZone)) return back('zone')
 
